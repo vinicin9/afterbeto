@@ -3,6 +3,8 @@
     <application
         android:allowBackup="true"
         android:label="After Beto"
+        android:icon="@drawable/nova_projeto_23_quadro_00027"
+        android:roundIcon="@drawable/nova_projeto_23_quadro_00027"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
