@@ -5,6 +5,7 @@ add_library(
         afterbeto
         SHARED
         MotionLab.cpp
+        # outros arquivos .cpp do Android entram aqui, um por linha
 )
 
 find_library(log-lib log)
