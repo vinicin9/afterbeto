@@ -1,3 +1,4 @@
+
 #pragma once
 // EditorPanels.h - painéis do editor (só este arquivo, sem mexer no CMake).
 //  - AddPanel     : menu "Adicionar" (Vídeo, Imagem, Áudio, Forma, Texto...)
