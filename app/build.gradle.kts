@@ -5,16 +5,16 @@ plugins {
 }
 
 android {
-    namespace = "com.vinicin9.afterbeto"
+    namespace = "com.vincin9.afterbeto"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.vinicin9.afterbeto"
+        applicationId = "com.vincin9.afterbeto"
         minSdk = 23
         targetSdk = 35
 
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
