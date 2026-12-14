@@ -1,6 +1,7 @@
 #include "editorscreen.h"
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QList>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
@@ -86,7 +87,7 @@ EditorScreen::EditorScreen(QWidget *parent) : QWidget(parent) {
     const QStringList icons = {"↶", "↷", "⏮", "▶", "⏭", "⊕", "⛶"};
     for (int i = 0; i < icons.size(); ++i) {
         auto *b = new QToolButton;
-        b->setText(QString::fromUtf8(icons[i].toUtf8()));
+        b->setText(icons[i]);
         b->setEnabled(i > 1);   // desfazer/refazer desativados por enquanto
         cl->addWidget(b);
     }
@@ -97,7 +98,7 @@ EditorScreen::EditorScreen(QWidget *parent) : QWidget(parent) {
 
     // Ferramentas (rolagem horizontal)
     auto *scroll = new QScrollArea;
-    scroll->setFixedHeight(64);
+    scroll->setFixedHeight(110);   // altura da barra (era 64) - mude aqui para ajustar
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -105,11 +106,27 @@ EditorScreen::EditorScreen(QWidget *parent) : QWidget(parent) {
     auto *tools = new QWidget;
     tools->setStyleSheet("background:#0f1222;");
     auto *tl = new QHBoxLayout(tools);
-    const QStringList names = {"Adicionar", "IA", "Biblioteca", "Upscale", "Legendas", "Link",
-                               "Scripts do AE", "Remover BG", "Separar partes", "Colorizar", "Profundidade"};
-    for (const QString &n : names) {
-        auto *b = new QPushButton(n);
-        if (n == "Adicionar") b->setStyleSheet("color:#00e676;");
+
+    // Para criar uma ferramenta nova, adicione uma linha aqui: {"ícone", "Nome"}
+    const QList<QPair<QString, QString>> list = {
+        {QString::fromUtf8("＋"), "Adicionar"},
+        {QString::fromUtf8("🤖"), "IA"},
+        {QString::fromUtf8("📁"), "Biblioteca"},
+        {QString::fromUtf8("⬆"), "Upscale"},
+        {QString::fromUtf8("💬"), "Legendas"},
+        {QString::fromUtf8("🔗"), "Link"},
+        {QString::fromUtf8("📜"), "Scripts do AE"},
+        {QString::fromUtf8("🧹"), "Remover BG"},
+        {QString::fromUtf8("✂"), "Separar partes"},
+        {QString::fromUtf8("🎨"), "Colorizar"},
+        {QString::fromUtf8("🌊"), "Profundidade"}};
+
+    for (const auto &t : list) {
+        auto *b = new QToolButton;
+        b->setText(t.first + "\n" + t.second);
+        b->setMinimumSize(92, 90);   // área de toque maior
+        const QString cor = (t.second == "Adicionar") ? "#00e676" : "#9aa3c0";
+        b->setStyleSheet(QString("QToolButton{font-size:14px;color:%1;padding:6px;}").arg(cor));
         tl->addWidget(b);
     }
     scroll->setWidget(tools);
