@@ -1,15 +1,16 @@
 #include "editorscreen.h"
+#include "EditorPanels.h"
+#include <QEvent>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QList>
-#include <QEvent>
 #include <QMenu>
 #include <QMouseEvent>
-#include <QTimer>
 #include <QPainter>
 #include <QPolygonF>
-#include <QPushButton>
-#include <QScrollArea>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QVector>
@@ -42,21 +43,24 @@ private:
 };
 
 // ---------- Timeline com camadas esticáveis ----------
-// Como usar:
-//  - Toque numa camada para selecionar.
-//  - Arraste as bordas (alças brancas) para ESTICAR ou encolher.
-//  - Arraste o meio da camada para MOVER.
-//  - Arraste o fundo vazio para rolar o tempo.
-//  - Toque duas vezes numa camada selecionada para criar/remover um keyframe na linha vermelha.
+//  - Toque numa camada: seleciona.
+//  - Arraste as alças brancas das pontas: ESTICA/encolhe (todas as camadas).
+//  - Arraste o meio: MOVE.  Arraste o fundo: rola (tempo e camadas).
+//  - Dois toques numa camada selecionada: cria/remove keyframe e abre o Gráfico.
 class TimelineWidget : public QWidget {
 public:
     struct Layer {
         QString name;
         QColor color;
-        double start;          // segundos
-        double dur;            // segundos
-        QVector<double> keys;  // tempos dos keyframes (segundos)
+        double start;
+        double dur;
+        QVector<double> keys;
+        QStringList fx;
+        double curve[4];
     };
+
+    std::function<void(const double *)> onSelected;   // camada selecionada (curva dela)
+    std::function<void()> onKeyframeEdit;             // dois toques: abrir o gráfico
 
     explicit TimelineWidget(QWidget *parent = nullptr) : QWidget(parent) {
         setMinimumHeight(190);
@@ -66,13 +70,45 @@ public:
         addLayer(QString::fromUtf8("Texto"), QColor("#ff9f0a"), 2.0, 3.0, {});
     }
 
+    void addLayer(const QString &n, const QColor &c, double s, double d, const QVector<double> &k) {
+        Layer l;
+        l.name = n;
+        l.color = c;
+        l.start = s;
+        l.dur = d;
+        l.keys = k;
+        l.curve[0] = 0.42; l.curve[1] = 0.0; l.curve[2] = 0.58; l.curve[3] = 1.0;
+        m_layers.append(l);
+    }
+    // nova camada na posição da linha vermelha, já selecionada
+    void addLayerAtPlayhead(const QString &n, const QColor &c) {
+        addLayer(n, c, m_time, 3.0, QVector<double>());
+        m_sel = m_layers.size() - 1;
+        const double need = m_layers.size() * (ROWH + GAP) + 8 - (height() - RULER);
+        m_scrollY = qMax(0.0, need);
+        if (onSelected) onSelected(m_layers[m_sel].curve);
+        update();
+    }
+    bool addEffectToSelected(const QString &id) {
+        if (m_sel < 0) return false;
+        if (!m_layers[m_sel].fx.contains(id)) m_layers[m_sel].fx.append(id);
+        update();
+        return true;
+    }
+    void setSelectedCurve(double a, double b, double c, double d) {
+        if (m_sel < 0) return;
+        double *cv = m_layers[m_sel].curve;
+        cv[0] = a; cv[1] = b; cv[2] = c; cv[3] = d;
+    }
+
 protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.fillRect(rect(), QColor("#0b0d1a"));
 
-        // Camadas
+        p.save();
+        p.setClipRect(QRect(0, RULER, width(), height() - RULER));
         for (int i = 0; i < m_layers.size(); ++i) {
             const Layer &l = m_layers[i];
             const QRectF r = layerRect(i);
@@ -86,21 +122,21 @@ protected:
                 p.setPen(QPen(Qt::white, 2));
                 p.setBrush(Qt::NoBrush);
                 p.drawRoundedRect(r, 6, 6);
-                // alças de esticar
                 p.setPen(Qt::NoPen);
                 p.setBrush(Qt::white);
                 p.drawRoundedRect(QRectF(r.left() + 2, r.top() + 6, 6, r.height() - 12), 3, 3);
                 p.drawRoundedRect(QRectF(r.right() - 8, r.top() + 6, 6, r.height() - 12), 3, 3);
             }
 
-            // nome
             p.save();
             p.setClipRect(r);
             p.setPen(Qt::white);
             p.drawText(r.adjusted(14, 0, -14, 0), Qt::AlignVCenter | Qt::AlignLeft, l.name);
+            if (!l.fx.isEmpty())
+                p.drawText(r.adjusted(14, 0, -14, 0), Qt::AlignVCenter | Qt::AlignRight,
+                           QString::fromUtf8("✦") + QString::number(l.fx.size()));
             p.restore();
 
-            // keyframes (losangos)
             for (double k : l.keys) {
                 if (k < l.start || k > l.start + l.dur) continue;
                 const double x = xOf(k);
@@ -112,6 +148,7 @@ protected:
                 p.drawPolygon(d);
             }
         }
+        p.restore();
 
         // Régua de tempo
         p.setPen(Qt::NoPen);
@@ -125,7 +162,7 @@ protected:
             p.drawText(QRectF(x + 3, 0, 50, RULER - 4), Qt::AlignVCenter | Qt::AlignLeft, timeText(s));
         }
 
-        // Linha vermelha (tempo atual) no centro
+        // Linha vermelha (tempo atual)
         p.setPen(QPen(QColor("#ff3b30"), 2));
         p.drawLine(width() / 2, RULER, width() / 2, height());
         p.setPen(Qt::white);
@@ -136,22 +173,27 @@ protected:
     void mousePressEvent(QMouseEvent *e) override {
         const QPointF pos = e->pos();
         m_pressX = pos.x();
+        m_pressY = pos.y();
         m_origTime = m_time;
+        m_origScrollY = m_scrollY;
         m_mode = Pan;
         m_sel = -1;
 
-        for (int i = m_layers.size() - 1; i >= 0; --i) {
-            const QRectF r = layerRect(i);
-            if (!r.contains(pos)) continue;
-            m_sel = i;
-            m_origStart = m_layers[i].start;
-            m_origDur = m_layers[i].dur;
-            const double edge = qMin(double(EDGE), r.width() / 3.0);
-            if (pos.x() < r.left() + edge) m_mode = ResizeL;
-            else if (pos.x() > r.right() - edge) m_mode = ResizeR;
-            else m_mode = Move;
-            break;
+        if (pos.y() > RULER) {
+            for (int i = m_layers.size() - 1; i >= 0; --i) {
+                const QRectF r = layerRect(i);
+                if (!r.contains(pos)) continue;
+                m_sel = i;
+                m_origStart = m_layers[i].start;
+                m_origDur = m_layers[i].dur;
+                const double edge = qMin(double(EDGE), r.width() / 3.0);
+                if (pos.x() < r.left() + edge) m_mode = ResizeL;
+                else if (pos.x() > r.right() - edge) m_mode = ResizeR;
+                else m_mode = Move;
+                break;
+            }
         }
+        if (m_sel >= 0 && onSelected) onSelected(m_layers[m_sel].curve);
         update();
     }
 
@@ -159,16 +201,17 @@ protected:
         const double dx = (e->pos().x() - m_pressX) / m_pps;
         if (m_mode == Pan) {
             m_time = qMax(0.0, m_origTime - dx);
+            m_scrollY = qBound(0.0, m_origScrollY - (e->pos().y() - m_pressY), maxScrollY());
         } else if (m_sel >= 0) {
             Layer &l = m_layers[m_sel];
             const double end = m_origStart + m_origDur;
             if (m_mode == Move) {
                 l.start = qMax(0.0, snap(m_origStart + dx));
             } else if (m_mode == ResizeR) {
-                l.dur = qMax(MIN_DUR, snap(m_origDur + dx));
+                l.dur = qMax(minDur(), snap(m_origDur + dx));
             } else if (m_mode == ResizeL) {
                 double ns = snap(m_origStart + dx);
-                ns = qBound(0.0, ns, end - MIN_DUR);
+                ns = qBound(0.0, ns, end - minDur());
                 l.start = ns;
                 l.dur = end - ns;
             }
@@ -182,37 +225,33 @@ protected:
         if (m_sel < 0) return;
         Layer &l = m_layers[m_sel];
         if (m_time < l.start || m_time > l.start + l.dur) return;
+        bool removed = false;
         for (int i = 0; i < l.keys.size(); ++i) {
-            if (qAbs(l.keys[i] - m_time) < 0.1) {   // já existe: remove
+            if (qAbs(l.keys[i] - m_time) < 0.1) {
                 l.keys.remove(i);
-                update();
-                return;
+                removed = true;
+                break;
             }
         }
-        l.keys.append(m_time);
+        if (!removed) l.keys.append(m_time);
         update();
+        if (onKeyframeEdit) onKeyframeEdit();
     }
 
 private:
     enum Mode { None, Pan, Move, ResizeL, ResizeR };
     enum { RULER = 24, ROWH = 34, GAP = 4, EDGE = 24 };
-    static constexpr double MIN_DUR = 0.2;
 
-    void addLayer(const QString &n, const QColor &c, double s, double d, const QVector<double> &k) {
-        Layer l;
-        l.name = n;
-        l.color = c;
-        l.start = s;
-        l.dur = d;
-        l.keys = k;
-        m_layers.append(l);
-    }
+    static double minDur() { return 0.2; }
     double xOf(double t) const { return width() / 2.0 + (t - m_time) * m_pps; }
     double tOf(double x) const { return m_time + (x - width() / 2.0) / m_pps; }
     static double snap(double v) { return qRound(v * 10.0) / 10.0; }
+    double maxScrollY() const {
+        return qMax(0.0, m_layers.size() * double(ROWH + GAP) + 8.0 - (height() - RULER));
+    }
     QRectF layerRect(int i) const {
         const Layer &l = m_layers[i];
-        return QRectF(xOf(l.start), RULER + 4 + i * (ROWH + GAP), l.dur * m_pps, ROWH);
+        return QRectF(xOf(l.start), RULER + 4 + i * double(ROWH + GAP) - m_scrollY, l.dur * m_pps, ROWH);
     }
     static QString timeText(double t) {
         const int s = int(t);
@@ -220,15 +259,15 @@ private:
     }
 
     QVector<Layer> m_layers;
-    double m_pps = 80.0;       // pixels por segundo (zoom)
-    double m_time = 0.0;       // tempo atual (linha vermelha)
+    double m_pps = 80.0;
+    double m_time = 0.0;
+    double m_scrollY = 0.0;
     int m_sel = -1;
     Mode m_mode = None;
-    double m_pressX = 0, m_origTime = 0, m_origStart = 0, m_origDur = 0;
+    double m_pressX = 0, m_pressY = 0, m_origTime = 0, m_origScrollY = 0, m_origStart = 0, m_origDur = 0;
 };
 
 // ---------- Assistente Tools (botão flutuante) ----------
-// Toque: abre o menu de ferramentas. Arraste: move o botão pela tela (gruda na borda).
 class FloatingTools : public QToolButton {
 public:
     explicit FloatingTools(QWidget *parent) : QToolButton(parent) {
@@ -236,7 +275,7 @@ public:
         setFixedSize(64, 64);
         setStyleSheet("QToolButton{background:#00e676;color:#0b0d1a;border:0;"
                       "border-radius:32px;font-size:28px;padding:0;}");
-        parent->installEventFilter(this);   // para acompanhar o tamanho da tela
+        parent->installEventFilter(this);
         move(qMax(0, parent->width() - 80), qMax(0, parent->height() / 2));
         raise();
         show();
@@ -265,7 +304,6 @@ protected:
             openMenu();
             return;
         }
-        // gruda na borda mais próxima (esquerda ou direita)
         const bool left = (x() + width() / 2) < parentWidget()->width() / 2;
         place(QPoint(left ? 8 : parentWidget()->width() - width() - 8, y()));
     }
@@ -277,44 +315,53 @@ private:
         p.setY(qBound(0, p.y(), qMax(0, par->height() - height())));
         move(p);
     }
-
     void openMenu() {
         QMenu menu(this);
         menu.setStyleSheet(
             "QMenu{background:#121629;color:white;border:1px solid #252d52;padding:6px;}"
             "QMenu::item{padding:14px 28px;font-size:16px;}"
             "QMenu::item:selected{background:#252d52;}");
-        // Para criar uma ferramenta nova, adicione uma linha aqui:
         const QStringList items = {"Reverse (inverter vídeo)", "Otimizar edição",
                                    "Twixtor (câmera lenta)", "Limpar cache"};
         for (const QString &t : items) menu.addAction(t);
-
-        const bool above = y() > parentWidget()->height() / 2;   // abre pra cima ou pra baixo
+        const bool above = y() > parentWidget()->height() / 2;
         const QPoint gp = above ? mapToGlobal(QPoint(0, -menu.sizeHint().height()))
                                 : mapToGlobal(QPoint(0, height()));
         QAction *a = menu.exec(gp);
         if (a) runTool(a->text());
     }
-
-    // PONTO DE LIGAÇÃO: aqui entra o código real de cada ferramenta (Reverse, Otimizar, etc).
+    // PONTO DE LIGAÇÃO: aqui entra o código real de cada ferramenta.
     void runTool(const QString &name) {
-        toast(name + QString::fromUtf8(" – em breve"));
-    }
-
-    void toast(const QString &msg) {
-        auto *l = new QLabel(msg, parentWidget());
-        l->setStyleSheet("background:#252d52;color:white;padding:12px 18px;"
-                         "border-radius:12px;font-size:15px;");
-        l->adjustSize();
-        l->move((parentWidget()->width() - l->width()) / 2, parentWidget()->height() - 170);
-        l->show();
-        l->raise();
-        QTimer::singleShot(1800, l, &QLabel::deleteLater);
+        showToast(parentWidget(), name + QString::fromUtf8(" – em breve"));
     }
 
     QPoint m_grab, m_pressParent;
     bool m_moved = false;
 };
+
+// ---------- Nomes e cores das camadas criadas pelo menu Adicionar ----------
+static QString layerName(const QString &id) {
+    if (id == "video") return QString::fromUtf8("Vídeo");
+    if (id == "image") return QString::fromUtf8("Imagem");
+    if (id == "audio") return QString::fromUtf8("Áudio");
+    if (id == "shape") return QString::fromUtf8("Forma");
+    if (id == "text") return QString::fromUtf8("Texto");
+    if (id == "draw") return QString::fromUtf8("Desenho");
+    if (id == "adjust") return QString::fromUtf8("Ajuste");
+    if (id == "null") return QString::fromUtf8("Nulo");
+    return QString::fromUtf8("Câmera");
+}
+static QColor layerColor(const QString &id) {
+    if (id == "video") return QColor("#3b6cff");
+    if (id == "image") return QColor("#16a085");
+    if (id == "audio") return QColor("#27ae60");
+    if (id == "shape") return QColor("#e84393");
+    if (id == "text") return QColor("#ff9f0a");
+    if (id == "draw") return QColor("#e17055");
+    if (id == "adjust") return QColor("#b455ff");
+    if (id == "null") return QColor("#8e8e93");
+    return QColor("#0984e3");
+}
 
 // ---------- Tela do editor ----------
 EditorScreen::EditorScreen(QWidget *parent) : QWidget(parent) {
@@ -354,51 +401,56 @@ EditorScreen::EditorScreen(QWidget *parent) : QWidget(parent) {
     for (int i = 0; i < icons.size(); ++i) {
         auto *b = new QToolButton;
         b->setText(icons[i]);
-        b->setEnabled(i > 1);   // desfazer/refazer desativados por enquanto
+        b->setEnabled(i > 1);
         cl->addWidget(b);
     }
     root->addWidget(controls);
 
     // Timeline
-    root->addWidget(new TimelineWidget, 4);
+    auto *timeline = new TimelineWidget;
+    root->addWidget(timeline, 4);
 
-    // Ferramentas (rolagem horizontal)
-    auto *scroll = new QScrollArea;
-    scroll->setFixedHeight(110);   // altura da barra (era 64) - mude aqui para ajustar
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto *tools = new QWidget;
-    tools->setStyleSheet("background:#0f1222;");
-    auto *tl = new QHBoxLayout(tools);
+    // Dock de baixo (Adicionar, Efeitos, Gráfico + ferramentas)
+    auto *dock = new BottomDock;
+    root->addWidget(dock);
 
-    // Para criar uma ferramenta nova, adicione uma linha aqui: {"ícone", "Nome"}
-    const QList<QPair<QString, QString>> list = {
-        {QString::fromUtf8("＋"), "Adicionar"},
-        {QString::fromUtf8("🤖"), "IA"},
-        {QString::fromUtf8("📁"), "Biblioteca"},
-        {QString::fromUtf8("⬆"), "Upscale"},
-        {QString::fromUtf8("💬"), "Legendas"},
-        {QString::fromUtf8("🔗"), "Link"},
-        {QString::fromUtf8("📜"), "Scripts do AE"},
-        {QString::fromUtf8("🧹"), "Remover BG"},
-        {QString::fromUtf8("✂"), "Separar partes"},
-        {QString::fromUtf8("🎨"), "Colorizar"},
-        {QString::fromUtf8("🌊"), "Profundidade"}};
+    // Adicionar -> cria camada na timeline
+    dock->add->onPick = [this, timeline, dock](const QString &id) {
+        QString nome = layerName(id);
+        if (id == "video" || id == "image" || id == "audio") {
+            QString filtro = QString::fromUtf8("Áudio (*.mp3 *.wav *.aac *.m4a)");
+            if (id == "video") filtro = QString::fromUtf8("Vídeos (*.mp4 *.mov *.mkv *.webm)");
+            if (id == "image") filtro = QString::fromUtf8("Imagens (*.png *.jpg *.jpeg *.webp)");
+            const QString f = QFileDialog::getOpenFileName(this, QString::fromUtf8("Escolher arquivo"),
+                                                           QString(), filtro);
+            if (f.isEmpty()) return;
+            nome = QFileInfo(f).fileName();
+        }
+        timeline->addLayerAtPlayhead(nome, layerColor(id));
+        dock->closePanel();
+    };
 
-    for (const auto &t : list) {
-        auto *b = new QToolButton;
-        b->setText(t.first + "\n" + t.second);
-        b->setMinimumSize(92, 90);   // área de toque maior
-        const QString cor = (t.second == "Adicionar") ? "#00e676" : "#9aa3c0";
-        b->setStyleSheet(QString("QToolButton{font-size:14px;color:%1;padding:6px;}").arg(cor));
-        tl->addWidget(b);
-    }
-    scroll->setWidget(tools);
-    root->addWidget(scroll);
+    // Efeitos -> aplica na camada selecionada
+    dock->presets->onPick = [this, timeline](const QString &id) {
+        if (timeline->addEffectToSelected(id))
+            showToast(this, QString::fromUtf8("Efeito aplicado: ") + PresetEngine::nameOf(id));
+        else
+            showToast(this, QString::fromUtf8("Toque numa camada primeiro"));
+    };
 
-    // Botão flutuante Tools (fica por cima de tudo)
+    // Gráfico <-> camada selecionada
+    timeline->onSelected = [dock](const double *c) { dock->curve->setCurve(c[0], c[1], c[2], c[3]); };
+    dock->curve->onChanged = [timeline](double a, double b, double c, double d) {
+        timeline->setSelectedCurve(a, b, c, d);
+    };
+    timeline->onKeyframeEdit = [dock] { dock->openPanel(2); };
+
+    // Outras ferramentas (ligar o código real depois)
+    dock->onTool = [this](const QString &name) {
+        showToast(this, name + QString::fromUtf8(" – em breve"));
+    };
+
+    // Botão flutuante Tools (por cima de tudo)
     new FloatingTools(this);
 }
 
