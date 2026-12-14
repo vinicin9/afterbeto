@@ -1,5 +1,6 @@
 #include "editorscreen.h"
 #include "EditorPanels.h"
+#include "ToolsAssistant.h"
 #include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -451,7 +452,7 @@ EditorScreen::EditorScreen(QWidget *parent) : QWidget(parent) {
     };
 
     // Botão flutuante Tools (por cima de tudo)
-    new FloatingTools(this);
+    new ToolsAssistant(this);
 }
 
 void EditorScreen::openProject(const QVariantMap &p) {
