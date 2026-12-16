@@ -1,128 +1,321 @@
+
 package com.vinicin9.afterbeto;
 
+import android.graphics.Color;
 import android.graphics.ColorMatrix;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-/** Catálogo de efeitos de cor. Cada preset é uma matriz de cor aplicada no preview. */
-final class Effects {
+/**
+ * After Beto
+ * Biblioteca de efeitos e presets de cores.
+ */
+public final class Effects {
 
-    static class Preset {
-        final String name, category;
-        final float[] matrix;
-        Preset(String name, String category, float[] matrix) {
-            this.name = name; this.category = category; this.matrix = matrix;
+    private Effects() {}
+
+    public static class Preset {
+
+        public final String name;
+        public final String category;
+        public final ColorMatrix matrix;
+        public final int overlayColor;
+        public final float intensity;
+
+        public Preset(
+                String name,
+                String category,
+                ColorMatrix matrix,
+                int overlayColor,
+                float intensity
+        ) {
+            this.name = name;
+            this.category = category;
+            this.matrix = new ColorMatrix(matrix);
+            this.overlayColor = overlayColor;
+            this.intensity = intensity;
         }
     }
 
-    private static class Base {
-        final String name, category; final float[] target;
-        Base(String n, String c, float[] t) { name = n; category = c; target = t; }
+    private static final List<Preset> PRESETS = new ArrayList<>();
+
+    static {
+
+        // ORIGINAL
+        add("Original", "Básicos", identity(), Color.TRANSPARENT, 1f);
+
+        // CINEMATOGRÁFICOS
+        add("Cinematic", "Cinema", cinematic(), 0x22001835, 1f);
+        add("Teal Orange", "Cinema", tealOrange(), 0x18007888, 1f);
+        add("Dark Movie", "Cinema", contrast(1.3f, 0.85f), 0x44000015, 1f);
+        add("Film Look", "Cinema", contrast(1.12f, 0.95f), 0x18D6A36A, 1f);
+
+        // VINTAGE
+        add("Vintage", "Vintage", vintage(), 0x22C58A45, 1f);
+        add("Retro", "Vintage", retro(), 0x33A85C32, 1f);
+        add("Old Film", "Vintage", contrast(0.9f, 1.08f), 0x228A673F, 1f);
+        add("Sepia", "Vintage", sepia(), 0x00000000, 1f);
+
+        // CORES
+        add("Black & White", "Preto e branco", grayscale(), 0x00000000, 1f);
+        add("Cold", "Cores", cold(), 0x00000000, 1f);
+        add("Warm", "Cores", warm(), 0x00000000, 1f);
+        add("Vibrant", "Cores", saturation(1.7f), 0x00000000, 1f);
+        add("Soft", "Cores", saturation(0.65f), 0x00000000, 1f);
+        add("Fade", "Cores", fade(), 0x00000000, 1f);
+        add("High Contrast", "Cores", contrast(1.5f, 0.9f), 0x00000000, 1f);
+
+        // ESTÉTICOS
+        add("Purple", "Estético", purple(), 0x220066AA, 1f);
+        add("Dream", "Estético", dream(), 0x22FF99CC, 1f);
+        add("Golden", "Estético", warm(), 0x33FFD080, 1f);
+        add("Neon", "Estético", saturation(1.9f), 0x220066FF, 1f);
+        add("Blue Film", "Estético", cold(), 0x22003388, 1f);
+        add("Dark Mood", "Estético", contrast(1.4f, 0.75f), 0x44000000, 1f);
+
+        // LUZ
+        add("Bright", "Luz", brightness(35f), 0x00000000, 1f);
+        add("Dark", "Luz", brightness(-35f), 0x00000000, 1f);
+        add("Matte", "Luz", fade(), 0x00000000, 1f);
+        add("Glow", "Luz", brightness(18f), 0x22FFFFFF, 1f);
     }
 
-    private static final float[] ID = {
-            1, 0, 0, 0, 0,
-            0, 1, 0, 0, 0,
-            0, 0, 1, 0, 0,
-            0, 0, 0, 1, 0};
-
-    static final String[] CATEGORIES = {"Todos", "Cor", "Filme", "Tons", "Estilo"};
-
-    // ---------- helpers ----------
-    private static float[] sat(float s) {
-        ColorMatrix m = new ColorMatrix();
-        m.setSaturation(s);
-        return m.getArray().clone();
+    private static void add(
+            String name,
+            String category,
+            ColorMatrix matrix,
+            int overlay,
+            float intensity
+    ) {
+        PRESETS.add(
+                new Preset(
+                        name,
+                        category,
+                        matrix,
+                        overlay,
+                        intensity
+                )
+        );
     }
 
-    private static float[] hue(float deg) {
-        double r = Math.toRadians(deg);
-        float c = (float) Math.cos(r), s = (float) Math.sin(r);
-        return new float[]{
-                0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f, 0, 0,
-                0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f, 0, 0,
-                0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f, 0, 0,
-                0, 0, 0, 1, 0};
+    public static List<Preset> getAll() {
+        return Collections.unmodifiableList(PRESETS);
     }
 
-    private static float[] contrast(float k) {
-        float o = 128f * (1 - k);
-        return new float[]{k, 0, 0, 0, o, 0, k, 0, 0, o, 0, 0, k, 0, o, 0, 0, 0, 1, 0};
-    }
+    public static List<Preset> getByCategory(String category) {
 
-    private static float[] bright(float add) {
-        return new float[]{1, 0, 0, 0, add, 0, 1, 0, 0, add, 0, 0, 1, 0, add, 0, 0, 0, 1, 0};
-    }
+        List<Preset> result = new ArrayList<>();
 
-    private static float[] rgb(float r, float g, float b, float add) {
-        return new float[]{r, 0, 0, 0, add, 0, g, 0, 0, add * 0.5f, 0, 0, b, 0, 0, 0, 0, 0, 1, 0};
-    }
-
-    private static float[] concat(float[] first, float[] then) {
-        ColorMatrix m = new ColorMatrix(first);
-        m.postConcat(new ColorMatrix(then));
-        return m.getArray().clone();
-    }
-
-    private static float[] blend(float[] target, float t) {
-        float[] r = new float[20];
-        for (int i = 0; i < 20; i++) r[i] = ID[i] * (1 - t) + target[i] * t;
-        return r;
-    }
-
-    // ---------- catálogo ----------
-    static ArrayList<Preset> build() {
-        ArrayList<Base> bases = new ArrayList<>();
-        // Cor
-        bases.add(new Base("Brilho +", "Cor", bright(80)));
-        bases.add(new Base("Brilho −", "Cor", bright(-80)));
-        bases.add(new Base("Contraste +", "Cor", contrast(1.8f)));
-        bases.add(new Base("Contraste −", "Cor", contrast(0.5f)));
-        bases.add(new Base("Saturação +", "Cor", sat(2.5f)));
-        bases.add(new Base("Saturação −", "Cor", sat(0.2f)));
-        bases.add(new Base("Matiz 90°", "Cor", hue(90)));
-        bases.add(new Base("Matiz 180°", "Cor", hue(180)));
-        // Filme
-        bases.add(new Base("Preto e branco", "Filme", sat(0)));
-        bases.add(new Base("Sépia", "Filme", new float[]{0.393f, 0.769f, 0.189f, 0, 0, 0.349f, 0.686f, 0.168f, 0, 0, 0.272f, 0.534f, 0.131f, 0, 0, 0, 0, 0, 1, 0}));
-        bases.add(new Base("Vintage", "Filme", new float[]{0.9f, 0.1f, 0, 0, 20, 0.05f, 0.85f, 0.1f, 0, 15, 0, 0.1f, 0.7f, 0, 10, 0, 0, 0, 1, 0}));
-        bases.add(new Base("Fade", "Filme", new float[]{0.8f, 0, 0, 0, 40, 0, 0.8f, 0, 0, 40, 0, 0, 0.8f, 0, 40, 0, 0, 0, 1, 0}));
-        bases.add(new Base("Cinema", "Filme", new float[]{1.2f, 0, 0, 0, -10, 0, 1.0f, 0.05f, 0, -5, 0, 0.1f, 0.9f, 0, 5, 0, 0, 0, 1, 0}));
-        bases.add(new Base("Noite", "Filme", new float[]{0.5f, 0, 0, 0, 0, 0, 0.6f, 0, 0, 0, 0, 0, 1.0f, 0, 10, 0, 0, 0, 1, 0}));
-        bases.add(new Base("Drama", "Filme", concat(contrast(1.5f), sat(0.7f))));
-        bases.add(new Base("Polaroid", "Filme", new float[]{1.438f, -0.062f, -0.062f, 0, 0, -0.122f, 1.378f, -0.122f, 0, 0, -0.016f, -0.016f, 1.483f, 0, 0, 0, 0, 0, 1, 0}));
-        // Tons
-        bases.add(new Base("Quente", "Tons", rgb(1.2f, 1.0f, 0.8f, 10)));
-        bases.add(new Base("Frio", "Tons", rgb(0.85f, 1.0f, 1.2f, 0)));
-        bases.add(new Base("Vermelho", "Tons", rgb(1.3f, 0.8f, 0.8f, 0)));
-        bases.add(new Base("Verde", "Tons", rgb(0.8f, 1.3f, 0.8f, 0)));
-        bases.add(new Base("Azul", "Tons", rgb(0.8f, 0.9f, 1.3f, 0)));
-        bases.add(new Base("Rosa", "Tons", rgb(1.2f, 0.85f, 1.1f, 10)));
-        bases.add(new Base("Dourado", "Tons", rgb(1.2f, 1.05f, 0.7f, 10)));
-        // Estilo
-        bases.add(new Base("Negativo", "Estilo", new float[]{-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0}));
-        bases.add(new Base("Neon", "Estilo", concat(sat(2.5f), contrast(1.3f))));
-        bases.add(new Base("Alto contraste", "Estilo", concat(contrast(2.2f), sat(1.2f))));
-
-        // Tons extras combináveis (aplicados a 30%)
-        String[] tintNames = {null, "Quente", "Frio", "Rosa", "Verde", "Dourado", "Azul", "Roxo"};
-        float[][] tints = {null,
-                rgb(1.2f, 1.0f, 0.8f, 10), rgb(0.85f, 1.0f, 1.2f, 0), rgb(1.2f, 0.85f, 1.1f, 10),
-                rgb(0.8f, 1.3f, 0.8f, 0), rgb(1.2f, 1.05f, 0.7f, 10), rgb(0.8f, 0.9f, 1.3f, 0),
-                rgb(1.1f, 0.85f, 1.2f, 10)};
-        int[] levels = {20, 40, 60, 80, 100};
-
-        ArrayList<Preset> out = new ArrayList<>();
-        for (Base b : bases) {
-            for (int lv : levels) {
-                float[] base = blend(b.target, lv / 100f);
-                for (int t = 0; t < tints.length; t++) {
-                    float[] m = tints[t] == null ? base : concat(base, blend(tints[t], 0.3f));
-                    String name = b.name + " " + lv + "%" + (tintNames[t] == null ? "" : " · " + tintNames[t]);
-                    out.add(new Preset(name, b.category, m));
-                }
+        for (Preset preset : PRESETS) {
+            if (preset.category.equalsIgnoreCase(category)) {
+                result.add(preset);
             }
         }
-        return out;
+
+        return result;
     }
-                                                           }
+
+    public static Preset getByName(String name) {
+
+        for (Preset preset : PRESETS) {
+            if (preset.name.equalsIgnoreCase(name)) {
+                return preset;
+            }
+        }
+
+        return PRESETS.get(0);
+    }
+
+    public static ColorMatrix getMatrix(String name) {
+        return new ColorMatrix(getByName(name).matrix);
+    }
+
+    public static ColorMatrix withIntensity(
+            Preset preset,
+            float intensity
+    ) {
+
+        float amount = Math.max(0f, Math.min(1f, intensity));
+
+        ColorMatrix result = new ColorMatrix();
+
+        result.setConcat(
+                interpolate(identity(), preset.matrix, amount),
+                identity()
+        );
+
+        return result;
+    }
+
+    private static ColorMatrix interpolate(
+            ColorMatrix original,
+            ColorMatrix effect,
+            float amount
+    ) {
+
+        float[] a = new float[20];
+        float[] b = new float[20];
+        float[] output = new float[20];
+
+        original.getArray(a);
+        effect.getArray(b);
+
+        for (int i = 0; i < 20; i++) {
+            output[i] = a[i] + (b[i] - a[i]) * amount;
+        }
+
+        ColorMatrix matrix = new ColorMatrix();
+        matrix.set(output);
+
+        return matrix;
+    }
+
+    private static ColorMatrix identity() {
+        return new ColorMatrix();
+    }
+
+    private static ColorMatrix grayscale() {
+
+        return new ColorMatrix(new float[]{
+                0.299f, 0.587f, 0.114f, 0, 0,
+                0.299f, 0.587f, 0.114f, 0, 0,
+                0.299f, 0.587f, 0.114f, 0, 0,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix sepia() {
+
+        return new ColorMatrix(new float[]{
+                0.393f, 0.769f, 0.189f, 0, 0,
+                0.349f, 0.686f, 0.168f, 0, 0,
+                0.272f, 0.534f, 0.131f, 0, 0,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix saturation(float value) {
+
+        ColorMatrix matrix = new ColorMatrix();
+        matrix.setSaturation(value);
+
+        return matrix;
+    }
+
+    private static ColorMatrix brightness(float value) {
+
+        return new ColorMatrix(new float[]{
+                1, 0, 0, 0, value,
+                0, 1, 0, 0, value,
+                0, 0, 1, 0, value,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix contrast(
+            float contrast,
+            float brightness
+    ) {
+
+        float offset = 128f * (1f - contrast);
+
+        return new ColorMatrix(new float[]{
+                contrast, 0, 0, 0, offset,
+                0, contrast, 0, 0, offset,
+                0, 0, contrast, 0, offset,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix warm() {
+
+        return new ColorMatrix(new float[]{
+                1.15f, 0, 0, 0, 8,
+                0, 1.02f, 0, 0, 2,
+                0, 0, 0.82f, 0, -4,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix cold() {
+
+        return new ColorMatrix(new float[]{
+                0.85f, 0, 0, 0, -3,
+                0, 1.02f, 0, 0, 0,
+                0, 0, 1.18f, 0, 8,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix vintage() {
+
+        return new ColorMatrix(new float[]{
+                1.08f, 0.08f, 0, 0, 5,
+                0.04f, 0.95f, 0.02f, 0, 3,
+                0, 0.05f, 0.78f, 0, 8,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix retro() {
+
+        return new ColorMatrix(new float[]{
+                1.10f, 0.05f, 0, 0, 8,
+                0.02f, 0.92f, 0.03f, 0, 4,
+                0, 0.04f, 0.85f, 0, 2,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix cinematic() {
+
+        return new ColorMatrix(new float[]{
+                1.15f, 0, 0, 0, -5,
+                0, 1.05f, 0, 0, 0,
+                0, 0, 0.92f, 0, 5,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix tealOrange() {
+
+        return new ColorMatrix(new float[]{
+                1.15f, 0, 0, 0, 8,
+                0, 1.02f, 0, 0, 0,
+                0, 0, 0.85f, 0, 10,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix purple() {
+
+        return new ColorMatrix(new float[]{
+                1.08f, 0, 0, 0, 5,
+                0, 0.85f, 0, 0, 0,
+                0, 0, 1.2f, 0, 10,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix dream() {
+
+        return new ColorMatrix(new float[]{
+                1.08f, 0.04f, 0, 0, 12,
+                0, 1.02f, 0.03f, 0, 8,
+                0.03f, 0, 1.12f, 0, 12,
+                0, 0, 0, 1, 0
+        });
+    }
+
+    private static ColorMatrix fade() {
+
+        return new ColorMatrix(new float[]{
+                0.85f, 0, 0, 0, 35,
+                0, 0.85f, 0, 0, 35,
+                0, 0, 0.85f, 0, 35,
+                0, 0, 0, 1, 0
+        });
+    }
+}
