@@ -24,6 +24,18 @@
             android:name="com.vinicin9.afterbeto.EditorActivity"
             android:exported="false" />
 
+        <!-- Tools Init Provider -->
+        <provider
+            android:name="com.afterbeto.tools.ToolsInitProvider"
+            android:authorities="${applicationId}.afterbeto.toolsinit"
+            android:exported="false" />
+
+        <!-- Reverse Activity -->
+        <activity
+            android:name="com.afterbeto.tools.ReverseActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
     </application>
 
 </manifest>
