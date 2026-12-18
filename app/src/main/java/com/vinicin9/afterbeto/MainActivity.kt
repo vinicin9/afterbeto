@@ -1,18 +1,39 @@
-
 package com.vinicin9.afterbeto
 
-import android.app.Activity
 import android.os.Bundle
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Switch
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContentView(buildNovaHome(this))
+        setContent {
+            MaterialTheme {
+                NovaHome()
+            }
+        }
     }
+}
+
+@Composable
+fun NovaHome() {
+
+    var showExt by remember { mutableStateOf(false) }
+
+    val projects = remember {
+        mutableStateListOf<String>()
+    }
+
+    if (showExt) {
+        ExtensionsScreen(projects) {
+            showExt = false
+        }
+        return
+    }
+
+    // Sua tela principal será integrada aqui.
 }
