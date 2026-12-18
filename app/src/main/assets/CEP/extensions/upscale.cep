@@ -1,0 +1,9 @@
+{
+  "id": "afterbeto.upscale",
+  "name": "AfterBeto AI Upscale",
+  "version": "1.0.0",
+  "author": "AfterBeto",
+  "description": "Extensão de melhoria de qualidade de fotos e vídeos.",
+  "type": "upscaler",
+  "enabled": true
+}
