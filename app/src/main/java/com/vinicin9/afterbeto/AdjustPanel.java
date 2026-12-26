@@ -16,7 +16,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 public class AdjustPanel {
-    public static final int TRANSFORM = 0, COLOR = 1, OPACITY = 2, SPEED = 3;
+    public static final int TRANSFORM = 0, COLOR = 1, OPACITY = 2, SPEED = 3, FILL = 4, PRESETS = 5;
 
     private final Activity activity;
     private final BetoVideoView video;
@@ -45,6 +45,7 @@ public class AdjustPanel {
             System.arraycopy(now, 0, data.values, 0, 4);
             TextView pad = text("");
             pad.setGravity(Gravity.CENTER);
+            pad.setTextSize(11);
             pad.setBackgroundColor(Color.rgb(15, 16, 26));
             int[] tool = {0};
             Runnable info = () -> pad.setText("Arraste aqui\n\nX " + Math.round(data.values[2])
@@ -56,7 +57,8 @@ public class AdjustPanel {
                 int id = i;
                 TextView tab = text(tabs[i]);
                 tab.setGravity(Gravity.CENTER);
-                tab.setPadding(0, 24, 0, 24);
+                tab.setTextSize(12);
+                tab.setPadding(0, 12, 0, 12);
                 tab.setAlpha(i == 0 ? 1 : 0.4f);
                 tab.setOnClickListener(v -> {
                     tool[0] = id;
@@ -65,7 +67,7 @@ public class AdjustPanel {
                 bar.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
             }
             root.addView(bar);
-            root.addView(pad, new LinearLayout.LayoutParams(-1, 300));
+            root.addView(pad, new LinearLayout.LayoutParams(-1, 190));
             float[] last = new float[2];
             pad.setOnTouchListener((v, e) -> {
                 if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
@@ -96,9 +98,67 @@ public class AdjustPanel {
                 if (data.keys.remove(time) == null) {
                     data.keys.put(time, java.util.Arrays.copyOf(data.values, 4));
                 }
+                graph.setVisibility(data.keys.size() < 2 ? View.GONE : View.VISIBLE);
                 graph.invalidate();
             });
-            root.addView(graph, new LinearLayout.LayoutParams(-1, 360));
+            graph.setVisibility(data.keys.size() < 2 ? View.GONE : View.VISIBLE);
+            root.addView(graph, new LinearLayout.LayoutParams(-1, 240));
+        } else if (mode == FILL) {
+            int[] colors = {0, 0xFFFFFF, 0x000000, 0xF44336, 0xFF9800, 0xFFEB3B,
+                    0x4CAF50, 0x00BCD4, 0x2196F3, 0x3F51B5, 0x9C27B0, 0xE91E63};
+            LinearLayout row = null;
+            for (int i = 0; i < colors.length; i++) {
+                if (i % 6 == 0) {
+                    row = new LinearLayout(activity);
+                    root.addView(row);
+                }
+                int color = colors[i];
+                TextView swatch = text(color == 0 ? "✕" : "");
+                swatch.setGravity(Gravity.CENTER);
+                android.graphics.drawable.GradientDrawable circle =
+                        new android.graphics.drawable.GradientDrawable();
+                circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                circle.setColor(color == 0 ? 0xFF444455 : 0xFF000000 | color);
+                circle.setStroke(2, Color.GRAY);
+                swatch.setBackground(circle);
+                swatch.setOnClickListener(v -> data.fill = color == 0 ? 0 : 0xFF000000 | color);
+                LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(72, 72);
+                size.setMargins(14, 8, 14, 8);
+                row.addView(swatch, size);
+            }
+            TextView label = text("Intensidade do preenchimento");
+            SeekBar bar = new SeekBar(activity);
+            bar.setProgress(data.fillAmount);
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
+                    data.fillAmount = progress;
+                }
+
+                @Override public void onStartTrackingTouch(SeekBar s) { }
+                @Override public void onStopTrackingTouch(SeekBar s) { }
+            });
+            root.addView(label);
+            root.addView(bar);
+        } else if (mode == PRESETS) {
+            // zoom inicial, zoom final, rotação inicial, saturação, contraste
+            float[][] models = {{100, 140, 0, 100, 100}, {160, 100, 0, 110, 115},
+                    {130, 100, -15, 120, 110}, {100, 112, 0, 0, 135}, {100, 108, 0, 75, 120}};
+            String[] names = {"Zoom In suave", "Impacto", "Giro de entrada",
+                    "Preto e branco dramático", "Cinema"};
+            for (int i = 0; i < models.length; i++) {
+                float[] m = models[i];
+                button(names[i], () -> {
+                    int length = video.getDuration();
+                    int end = m[0] > m[1] ? Math.min(length, 700) : length;
+                    data.keys.clear();
+                    data.keys.put(0, new float[]{m[0], m[2], 0, 0});
+                    data.keys.put(end, new float[]{m[1], 0, 0, 0});
+                    data.values[7] = m[3];
+                    data.values[6] = m[4];
+                    dialog.dismiss();
+                });
+            }
         } else if (mode == COLOR) {
             slider("Brilho", 5, -100, 100);
             slider("Contraste %", 6, 0, 200);
@@ -126,12 +186,13 @@ public class AdjustPanel {
         window.setWindowAnimations(android.R.style.Animation_InputMethod);
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
-        window.setLayout(-1, activity.getResources().getDisplayMetrics().heightPixels * 2 / 5);
+        window.setLayout(-1, activity.getResources().getDisplayMetrics().heightPixels / 3);
     }
 
     private void button(String name, Runnable action) {
         TextView view = text(name);
-        view.setPadding(0, 22, 0, 22);
+        view.setTextSize(12);
+        view.setPadding(0, 14, 0, 14);
         view.setGravity(Gravity.CENTER);
         view.setOnClickListener(v -> action.run());
         root.addView(view);
@@ -195,8 +256,8 @@ public class AdjustPanel {
             paint.setColor(Color.YELLOW);
             canvas.drawLine(30, 40 + h, x1, y1, paint);
             canvas.drawLine(30 + w, 40, x2, y2, paint);
-            canvas.drawCircle(x1, y1, 18, paint);
-            canvas.drawCircle(x2, y2, 18, paint);
+            canvas.drawCircle(x1, y1, 11, paint);
+            canvas.drawCircle(x2, y2, 11, paint);
             paint.setTextSize(26);
             canvas.drawText("Curva • keyframes: " + data.keys.size(), 30, getHeight() - 10, paint);
         }
