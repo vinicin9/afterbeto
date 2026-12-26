@@ -3,7 +3,6 @@ package com.vinicin9.afterbeto;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -11,7 +10,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -30,6 +28,7 @@ public class EditorActivity extends Activity {
     private static final int REQUEST_VIDEO = 1001;
 
     private FrameLayout previewFrame;
+    private FrameLayout previewStage;
     private VideoView videoView;
     private View effectOverlay;
 
@@ -83,8 +82,8 @@ public class EditorActivity extends Activity {
     }
 
     private int dp(float value) {
-        return (int) (value * getResources()
-                .getDisplayMetrics().density + 0.5f);
+        return (int) (value *
+                getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private GradientDrawable rounded(int color) {
@@ -122,56 +121,48 @@ public class EditorActivity extends Activity {
         header.addView(formatLabel);
 
         root.addView(header, new LinearLayout.LayoutParams(
-                -1, dp(48)
-        ));
+                -1, dp(48)));
 
-        // ÁREA DO PREVIEW
+        // PREVIEW
 
-        FrameLayout previewStage = new FrameLayout(this);
+        previewStage = new FrameLayout(this);
         previewStage.setBackgroundColor(Color.rgb(4, 4, 8));
 
         previewFrame = new FrameLayout(this);
         previewFrame.setBackgroundColor(Color.BLACK);
 
-        previewFrame.setLayoutParams(new FrameLayout.LayoutParams(
-                -1, -1, Gravity.CENTER
-        ));
+        previewStage.addView(previewFrame,
+                new FrameLayout.LayoutParams(
+                        dp(1), dp(1), Gravity.CENTER));
 
         placeholder = new TextView(this);
         placeholder.setText(
-                "AFTER BETO\n\nImporte um vídeo para começar"
-        );
+                "AFTER BETO\n\nImporte um vídeo para começar");
         placeholder.setTextColor(Color.WHITE);
         placeholder.setTextSize(14);
         placeholder.setGravity(Gravity.CENTER);
         placeholder.setBackgroundColor(Color.BLACK);
 
-        previewFrame.addView(placeholder, new FrameLayout.LayoutParams(
-                -1, -1
-        ));
+        previewFrame.addView(placeholder,
+                new FrameLayout.LayoutParams(-1, -1));
 
         videoView = new VideoView(this);
         videoView.setVisibility(View.GONE);
 
-        previewFrame.addView(videoView, new FrameLayout.LayoutParams(
-                -1, -1
-        ));
+        previewFrame.addView(videoView,
+                new FrameLayout.LayoutParams(-1, -1));
 
         effectOverlay = new View(this);
         effectOverlay.setBackgroundColor(Color.TRANSPARENT);
         effectOverlay.setClickable(false);
 
-        previewFrame.addView(effectOverlay, new FrameLayout.LayoutParams(
-                -1, -1
-        ));
+        previewFrame.addView(effectOverlay,
+                new FrameLayout.LayoutParams(-1, -1));
 
-        previewStage.addView(previewFrame);
+        root.addView(previewStage,
+                new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        root.addView(previewStage, new LinearLayout.LayoutParams(
-                -1, 0, 1f
-        ));
-
-        // BOTÕES DE REPRODUÇÃO
+        // CONTROLES
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
@@ -179,15 +170,14 @@ public class EditorActivity extends Activity {
 
         Button playButton = makeButton("▶ PLAY");
         Button pauseButton = makeButton("Ⅱ PAUSAR");
-        Button importButton = makeButton("IMPORTAR");
+        Button importButton = makeButton("IMPORTAR VÍDEO");
 
         controls.addView(playButton);
         controls.addView(pauseButton);
         controls.addView(importButton);
 
-        root.addView(controls, new LinearLayout.LayoutParams(
-                -1, dp(45)
-        ));
+        root.addView(controls,
+                new LinearLayout.LayoutParams(-1, dp(45)));
 
         playButton.setOnClickListener(v -> {
             if (videoLoaded) {
@@ -253,11 +243,10 @@ public class EditorActivity extends Activity {
 
         timeline.addView(timelineSeekBar);
 
-        root.addView(timeline, new LinearLayout.LayoutParams(
-                -1, dp(62)
-        ));
+        root.addView(timeline,
+                new LinearLayout.LayoutParams(-1, dp(62)));
 
-        // FAIXAS DE VÍDEO E ÁUDIO
+        // FAIXAS
 
         LinearLayout tracks = new LinearLayout(this);
         tracks.setOrientation(LinearLayout.VERTICAL);
@@ -274,11 +263,11 @@ public class EditorActivity extends Activity {
         clipLabel.setTextColor(Color.WHITE);
         clipLabel.setTextSize(10);
         clipLabel.setGravity(Gravity.CENTER);
-        clipLabel.setBackground(rounded(Color.rgb(35, 95, 75)));
+        clipLabel.setBackground(
+                rounded(Color.rgb(35, 95, 75)));
 
-        videoTrack.addView(clipLabel, new LinearLayout.LayoutParams(
-                0, dp(34), 1
-        ));
+        videoTrack.addView(clipLabel,
+                new LinearLayout.LayoutParams(0, dp(34), 1));
 
         tracks.addView(videoTrack);
 
@@ -292,17 +281,16 @@ public class EditorActivity extends Activity {
         audioLabel.setTextColor(Color.LTGRAY);
         audioLabel.setTextSize(10);
         audioLabel.setGravity(Gravity.CENTER);
-        audioLabel.setBackground(rounded(Color.rgb(35, 55, 80)));
+        audioLabel.setBackground(
+                rounded(Color.rgb(35, 55, 80)));
 
-        audioTrack.addView(audioLabel, new LinearLayout.LayoutParams(
-                0, dp(28), 1
-        ));
+        audioTrack.addView(audioLabel,
+                new LinearLayout.LayoutParams(0, dp(28), 1));
 
         tracks.addView(audioTrack);
 
-        root.addView(tracks, new LinearLayout.LayoutParams(
-                -1, dp(76)
-        ));
+        root.addView(tracks,
+                new LinearLayout.LayoutParams(-1, dp(76)));
 
         // FERRAMENTAS
 
@@ -331,25 +319,22 @@ public class EditorActivity extends Activity {
 
         toolbarScroll.addView(toolbar);
 
-        root.addView(toolbarScroll, new LinearLayout.LayoutParams(
-                -1, dp(50)
-        ));
+        root.addView(toolbarScroll,
+                new LinearLayout.LayoutParams(-1, dp(50)));
 
         media.setOnClickListener(v -> openVideoPicker());
 
         audio.setOnClickListener(v ->
-                message("Importação de áudio será implementada em uma próxima etapa.")
-        );
+                message("Importação de áudio será adicionada em outra etapa."));
 
         text.setOnClickListener(v ->
-                message("Ferramenta de texto será implementada em uma próxima etapa.")
-        );
+                message("Ferramenta de texto será adicionada em outra etapa."));
 
         effects.setOnClickListener(v -> showEffects());
         presets.setOnClickListener(v -> showPresets());
         format.setOnClickListener(v -> showFormatDialog());
 
-        // BIBLIOTECA DE EFEITOS
+        // BIBLIOTECA
 
         ScrollView effectScroll = new ScrollView(this);
 
@@ -359,23 +344,25 @@ public class EditorActivity extends Activity {
 
         effectScroll.addView(effectsContainer);
 
-        root.addView(effectScroll, new LinearLayout.LayoutParams(
-                -1, dp(125)
-        ));
+        root.addView(effectScroll,
+                new LinearLayout.LayoutParams(-1, dp(125)));
 
         selectedEffectLabel = new TextView(this);
         selectedEffectLabel.setText("Nenhum efeito selecionado");
         selectedEffectLabel.setTextColor(Color.WHITE);
         selectedEffectLabel.setTextSize(11);
         selectedEffectLabel.setGravity(Gravity.CENTER);
-        selectedEffectLabel.setBackgroundColor(Color.rgb(17, 17, 23));
+        selectedEffectLabel.setBackgroundColor(
+                Color.rgb(17, 17, 23));
 
-        root.addView(selectedEffectLabel, new LinearLayout.LayoutParams(
-                -1, dp(30)
-        ));
+        root.addView(selectedEffectLabel,
+                new LinearLayout.LayoutParams(-1, dp(30)));
 
         setContentView(root);
+
         showEffects();
+
+        previewStage.post(this::updateCanvasSize);
     }
 
     private Button makeButton(String text) {
@@ -385,9 +372,9 @@ public class EditorActivity extends Activity {
         button.setTextColor(Color.WHITE);
         button.setAllCaps(false);
         button.setPadding(dp(7), 0, dp(7), 0);
-        button.setBackgroundTintList(ColorStateList.valueOf(
-                Color.rgb(43, 43, 54)
-        ));
+        button.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        Color.rgb(43, 43, 54)));
         return button;
     }
 
@@ -401,9 +388,10 @@ public class EditorActivity extends Activity {
         return label;
     }
 
-    // FORMATO DO CANVAS
+    // FORMATO
 
     private void showFormatDialog() {
+
         String[] names = {
                 "Quadrado 1080 × 1080",
                 "Horizontal 1920 × 1080",
@@ -425,11 +413,13 @@ public class EditorActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Proporção do projeto")
                 .setItems(names, (dialog, which) -> {
+
                     projectWidth = sizes[which][0];
                     projectHeight = sizes[which][1];
 
-                    previewFrame.requestLayout();
                     formatLabel.setText(getFormatText());
+
+                    previewStage.post(this::updateCanvasSize);
 
                     message("Proporção atualizada.");
                 })
@@ -441,59 +431,64 @@ public class EditorActivity extends Activity {
         return projectWidth + " × " + projectHeight;
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && previewFrame != null) {
-            previewFrame.requestLayout();
-        }
-    }
-
-    // PREVIEW COM PROPORÇÃO CORRETA
-
-    @Override
-    public void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if (previewFrame != null) {
-            previewFrame.post(() -> updateCanvasSize());
-        }
-    }
+    // PREVIEW PROPORCIONAL
 
     private void updateCanvasSize() {
-        if (previewFrame == null) return;
 
-        View parent = (View) previewFrame.getParent();
-        if (parent == null) return;
+        if (previewFrame == null || previewStage == null) {
+            return;
+        }
 
-        int maxWidth = parent.getWidth();
-        int maxHeight = parent.getHeight();
+        int maxWidth = previewStage.getWidth();
+        int maxHeight = previewStage.getHeight();
 
-        if (maxWidth <= 0 || maxHeight <= 0) return;
+        if (maxWidth <= 0 || maxHeight <= 0) {
+            return;
+        }
 
-        float ratio = projectWidth / (float) projectHeight;
+        float ratio =
+                projectWidth / (float) projectHeight;
 
         int width = maxWidth;
-        int height = (int) (width / ratio);
+        int height = Math.round(width / ratio);
 
         if (height > maxHeight) {
             height = maxHeight;
-            width = (int) (height * ratio);
+            width = Math.round(height * ratio);
         }
 
         FrameLayout.LayoutParams params =
-                new FrameLayout.LayoutParams(width, height, Gravity.CENTER);
+                new FrameLayout.LayoutParams(
+                        width,
+                        height,
+                        Gravity.CENTER
+                );
 
         previewFrame.setLayoutParams(params);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+
+        if (hasFocus && previewStage != null) {
+            previewStage.post(this::updateCanvasSize);
+        }
     }
 
     // IMPORTAR VÍDEO
 
     private void openVideoPicker() {
+
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+
         intent.setType("video/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+        intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
 
         startActivityForResult(intent, REQUEST_VIDEO);
     }
@@ -511,11 +506,13 @@ public class EditorActivity extends Activity {
             Uri uri = data.getData();
 
             if (uri != null) {
+
                 try {
-                    getContentResolver().takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    );
+                    getContentResolver()
+                            .takePersistableUriPermission(
+                                    uri,
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            );
                 } catch (Exception ignored) {
                 }
 
@@ -525,119 +522,164 @@ public class EditorActivity extends Activity {
     }
 
     private void loadVideo(Uri uri) {
+
         handler.removeCallbacks(timelineUpdater);
 
         videoLoaded = false;
+
         videoView.setVisibility(View.VISIBLE);
         placeholder.setVisibility(View.GONE);
 
         videoView.setVideoURI(uri);
 
         videoView.setOnPreparedListener(player -> {
+
             videoDuration = videoView.getDuration();
 
-            timelineSeekBar.setMax(Math.max(1, videoDuration));
+            timelineSeekBar.setMax(
+                    Math.max(1, videoDuration));
+
             timelineSeekBar.setProgress(0);
 
             updateTimeLabel(0);
 
             videoLoaded = true;
-            clipLabel.setText("VÍDEO • " + formatTime(videoDuration));
+
+            clipLabel.setText(
+                    "VÍDEO • " + formatTime(videoDuration));
 
             updateCanvasSize();
+
             message("Vídeo importado com sucesso.");
         });
 
         videoView.setOnCompletionListener(player -> {
+
             handler.removeCallbacks(timelineUpdater);
+
             timelineSeekBar.setProgress(0);
+
             updateTimeLabel(0);
         });
 
         videoView.setOnErrorListener((player, what, extra) -> {
+
             videoLoaded = false;
+
             videoView.setVisibility(View.GONE);
             placeholder.setVisibility(View.VISIBLE);
+
             message("Não foi possível abrir este vídeo.");
+
             return true;
         });
     }
 
-    // EFEITOS E PRESETS
+    // EFEITOS
 
     private void showEffects() {
+
         effectsContainer.removeAllViews();
+
         addPanelTitle("BIBLIOTECA DE EFEITOS");
 
         List<Effects.Preset> presets = Effects.getAll();
 
         for (Effects.Preset preset : presets) {
+
             Button button = makeButton(
-                    preset.name + " • " + preset.category
-            );
+                    preset.name + " • " + preset.category);
 
-            button.setOnClickListener(v -> applyEffect(preset));
+            button.setOnClickListener(v ->
+                    applyEffect(preset));
 
-            effectsContainer.addView(button, new LinearLayout.LayoutParams(
-                    -1, dp(36)
-            ));
+            effectsContainer.addView(button,
+                    new LinearLayout.LayoutParams(
+                            -1, dp(36)));
         }
     }
 
     private void showPresets() {
+
         effectsContainer.removeAllViews();
+
         addPanelTitle("PRESETS");
 
         for (Effects.Preset preset : Effects.getAll()) {
-            Button button = makeButton(preset.name);
-            button.setOnClickListener(v -> applyEffect(preset));
 
-            effectsContainer.addView(button, new LinearLayout.LayoutParams(
-                    -1, dp(36)
-            ));
+            Button button = makeButton(preset.name);
+
+            button.setOnClickListener(v ->
+                    applyEffect(preset));
+
+            effectsContainer.addView(button,
+                    new LinearLayout.LayoutParams(
+                            -1, dp(36)));
         }
     }
 
     private void applyEffect(Effects.Preset preset) {
-        int color = preset.overlayColor;
-        int alpha = Math.max(0, Math.min(255,
-                Math.round(Color.alpha(color) * preset.intensity)));
 
-        effectOverlay.setBackgroundColor(Color.argb(
-                alpha,
-                Color.red(color),
-                Color.green(color),
-                Color.blue(color)
-        ));
+        int color = preset.overlayColor;
+
+        int alpha = Math.max(
+                0,
+                Math.min(
+                        255,
+                        Math.round(
+                                Color.alpha(color) *
+                                preset.intensity
+                        )
+                )
+        );
+
+        effectOverlay.setBackgroundColor(
+                Color.argb(
+                        alpha,
+                        Color.red(color),
+                        Color.green(color),
+                        Color.blue(color)
+                )
+        );
 
         selectedEffectLabel.setText(
-                "Efeito selecionado: " + preset.name
-        );
+                "Efeito selecionado: " + preset.name);
 
         message("Preset selecionado: " + preset.name);
     }
 
     private void addPanelTitle(String title) {
+
         TextView label = new TextView(this);
+
         label.setText(title);
         label.setTextColor(Color.WHITE);
         label.setTextSize(14);
         label.setTypeface(null, 1);
-        label.setPadding(dp(5), dp(8), dp(5), dp(8));
+
+        label.setPadding(
+                dp(5), dp(8), dp(5), dp(8));
+
         effectsContainer.addView(label);
     }
 
     // TEMPO
 
     private void updateTimeLabel(int position) {
+
         timeLabel.setText(
-                formatTime(position) + " / " + formatTime(videoDuration)
+                formatTime(position) +
+                " / " +
+                formatTime(videoDuration)
         );
     }
 
     private String formatTime(int milliseconds) {
+
         int seconds = Math.max(0, milliseconds / 1000);
+
         int minutes = seconds / 60;
+
         seconds %= 60;
 
         return String.format(
@@ -649,23 +691,15 @@ public class EditorActivity extends Activity {
     }
 
     private void message(String text) {
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+
+        Toast.makeText(
+                this,
+                text,
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     @Override
     protected void onPause() {
-        super.onPause();
 
-        handler.removeCallbacks(timelineUpdater);
-
-        if (videoView != null && videoView.isPlaying()) {
-            videoView.pause();
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        handler.removeCallbacks(timelineUpdater);
-
-        if (videoView != null) {
-            videoView
+      
