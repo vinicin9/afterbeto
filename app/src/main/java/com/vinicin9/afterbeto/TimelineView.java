@@ -20,6 +20,8 @@ public class TimelineView extends View {
     private final float density;
     private final Listener listener;
     private List<Integer> durations = new ArrayList<>();
+    private final List<Adjustments> clips = new ArrayList<>();
+    private int time, dragRow = -1, startOffset;
     private int selected, position, max = 1, startPosition;
     private float downX;
     private boolean dragging;
@@ -31,7 +33,15 @@ public class TimelineView extends View {
         setBackgroundColor(Color.rgb(12, 12, 24));
     }
 
-    public void setLayers(List<Integer> values, int current) {
+    public void setLayers(List<String> uris, List<Integer> values, int current) {
+        clips.clear();
+        int end = 0;
+        for (int i = 0; i < uris.size(); i++) {
+            Adjustments clip = Adjustments.of(uris.get(i));
+            if (clip.offset < 0 && values.get(i) > 0) clip.offset = end;
+            end = Math.max(end, Math.max(0, clip.offset) + values.get(i));
+            clips.add(clip);
+        }
         durations = new ArrayList<>(values);
         selected = current;
         requestLayout();
@@ -40,6 +50,7 @@ public class TimelineView extends View {
 
     public void setProgress(int value) {
         position = value;
+        time = offset(selected) + value;
         invalidate();
     }
 
@@ -48,12 +59,16 @@ public class TimelineView extends View {
         invalidate();
     }
 
+    private int offset(int i) {
+        return i < clips.size() ? Math.max(0, clips.get(i).offset) : 0;
+    }
+
     private float dp(float value) {
         return value * density;
     }
 
     private float pixelsPerMs() {
-        return dp(40) / 1000f;
+        return dp(10) / 1000f;
     }
 
     @Override
@@ -65,17 +80,18 @@ public class TimelineView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float center = getWidth() / 2f;
-        float start = center - position * pixelsPerMs();
+        float zero = center - time * pixelsPerMs();
         paint.setColor(Color.GRAY);
-        for (int ms = 0; ms <= max; ms += 500) {
-            float x = start + ms * pixelsPerMs();
+        for (int ms = 0; ms <= time + 60000; ms += 1000) {
+            float x = zero + ms * pixelsPerMs();
             if (x >= 0 && x <= getWidth()) {
-                canvas.drawRect(x, dp(ms % 1000 == 0 ? 10 : 16), x + 2, dp(22), paint);
+                canvas.drawRect(x, dp(ms % 5000 == 0 ? 8 : 15), x + 2, dp(22), paint);
             }
         }
         paint.setTextSize(dp(11));
         for (int i = 0; i < durations.size(); i++) {
             float top = dp(26 + i * 36);
+            float start = zero + offset(i) * pixelsPerMs();
             float end = start + Math.max(1000, durations.get(i)) * pixelsPerMs();
             paint.setColor(i == selected ? Color.rgb(0, 220, 130) : Color.rgb(35, 75, 68));
             canvas.drawRoundRect(start, top, end, top + dp(32), dp(5), dp(5), paint);
@@ -90,25 +106,38 @@ public class TimelineView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+        int action = event.getAction();
+        if (action == MotionEvent.ACTION_DOWN) {
             downX = event.getX();
-            startPosition = position;
+            startPosition = time;
             dragging = false;
-        } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
+            dragRow = -1;
+            int row = (int) Math.floor((event.getY() - dp(26)) / dp(36));
+            if (row >= 0 && row < clips.size()) {
+                float left = getWidth() / 2f + (offset(row) - time) * pixelsPerMs();
+                float right = left + Math.max(1000, durations.get(row)) * pixelsPerMs();
+                if (downX >= left && downX <= right) {
+                    dragRow = row;
+                    startOffset = offset(row);
+                }
+            }
+            getParent().requestDisallowInterceptTouchEvent(true);
+        } else if (action == MotionEvent.ACTION_MOVE) {
             float moved = event.getX() - downX;
             if (dragging || Math.abs(moved) > dp(8)) {
                 dragging = true;
-                getParent().requestDisallowInterceptTouchEvent(true);
-                int target = startPosition - (int) (moved / pixelsPerMs());
-                position = Math.max(0, Math.min(max, target));
-                listener.onSeek(position);
+                int delta = (int) (moved / pixelsPerMs());
+                if (dragRow >= 0) {
+                    clips.get(dragRow).offset = Math.max(0, startOffset + delta);
+                } else {
+                    time = Math.max(0, startPosition - delta);
+                    position = Math.max(0, Math.min(max, time - offset(selected)));
+                    listener.onSeek(position);
+                }
                 invalidate();
             }
-        } else if (event.getAction() == MotionEvent.ACTION_UP && !dragging) {
-            int row = (int) ((event.getY() - dp(26)) / dp(36));
-            if (event.getY() >= dp(26) && row < durations.size()) {
-                listener.onSelect(row);
-            }
+        } else if (action == MotionEvent.ACTION_UP && !dragging && dragRow >= 0) {
+            listener.onSelect(dragRow);
         }
         return true;
     }
