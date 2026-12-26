@@ -11,6 +11,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
+        <!-- Tela principal -->
         <activity
             android:name="com.vinicin9.afterbeto.MainActivity"
             android:exported="true">
@@ -22,20 +23,24 @@
 
         </activity>
 
+        <!-- Editor de vídeo -->
         <activity
             android:name="com.vinicin9.afterbeto.EditorActivity"
             android:exported="false" />
 
+        <!-- Biblioteca Pinterest -->
         <activity
             android:name="com.vinicin9.afterbeto.PinterestLibraryActivity"
             android:exported="false" />
 
+        <!-- Inicializador das ferramentas -->
         <provider
             android:name="com.afterbeto.tools.ToolsInitProvider"
             android:authorities="${applicationId}.afterbeto.toolsinit"
             android:exported="false"
             android:initOrder="100" />
 
+        <!-- Ferramenta Reverse -->
         <activity
             android:name="com.afterbeto.tools.ReverseActivity"
             android:exported="false"
