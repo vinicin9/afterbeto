@@ -17,7 +17,6 @@ public final class Effects {
     private Effects() {}
 
     public static class Preset {
-
         public final String name;
         public final String category;
         public final ColorMatrix matrix;
@@ -42,7 +41,6 @@ public final class Effects {
     private static final List<Preset> PRESETS = new ArrayList<>();
 
     static {
-
         // ORIGINAL
         add("Original", "Básicos", identity(), Color.TRANSPARENT, 1f);
 
@@ -105,7 +103,6 @@ public final class Effects {
     }
 
     public static List<Preset> getByCategory(String category) {
-
         List<Preset> result = new ArrayList<>();
 
         for (Preset preset : PRESETS) {
@@ -118,7 +115,6 @@ public final class Effects {
     }
 
     public static Preset getByName(String name) {
-
         for (Preset preset : PRESETS) {
             if (preset.name.equalsIgnoreCase(name)) {
                 return preset;
@@ -136,7 +132,6 @@ public final class Effects {
             Preset preset,
             float intensity
     ) {
-
         float amount = Math.max(0f, Math.min(1f, intensity));
 
         ColorMatrix result = new ColorMatrix();
@@ -149,18 +144,15 @@ public final class Effects {
         return result;
     }
 
+    // MÉTODO CORRIGIDO
     private static ColorMatrix interpolate(
             ColorMatrix original,
             ColorMatrix effect,
             float amount
     ) {
-
-        float[] a = new float[20];
-        float[] b = new float[20];
+        float[] a = original.getArray();
+        float[] b = effect.getArray();
         float[] output = new float[20];
-
-        original.getArray(a);
-        effect.getArray(b);
 
         for (int i = 0; i < 20; i++) {
             output[i] = a[i] + (b[i] - a[i]) * amount;
@@ -177,7 +169,6 @@ public final class Effects {
     }
 
     private static ColorMatrix grayscale() {
-
         return new ColorMatrix(new float[]{
                 0.299f, 0.587f, 0.114f, 0, 0,
                 0.299f, 0.587f, 0.114f, 0, 0,
@@ -187,7 +178,6 @@ public final class Effects {
     }
 
     private static ColorMatrix sepia() {
-
         return new ColorMatrix(new float[]{
                 0.393f, 0.769f, 0.189f, 0, 0,
                 0.349f, 0.686f, 0.168f, 0, 0,
@@ -197,7 +187,6 @@ public final class Effects {
     }
 
     private static ColorMatrix saturation(float value) {
-
         ColorMatrix matrix = new ColorMatrix();
         matrix.setSaturation(value);
 
@@ -205,7 +194,6 @@ public final class Effects {
     }
 
     private static ColorMatrix brightness(float value) {
-
         return new ColorMatrix(new float[]{
                 1, 0, 0, 0, value,
                 0, 1, 0, 0, value,
@@ -218,7 +206,6 @@ public final class Effects {
             float contrast,
             float brightness
     ) {
-
         float offset = 128f * (1f - contrast);
 
         return new ColorMatrix(new float[]{
@@ -230,7 +217,6 @@ public final class Effects {
     }
 
     private static ColorMatrix warm() {
-
         return new ColorMatrix(new float[]{
                 1.15f, 0, 0, 0, 8,
                 0, 1.02f, 0, 0, 2,
@@ -240,7 +226,6 @@ public final class Effects {
     }
 
     private static ColorMatrix cold() {
-
         return new ColorMatrix(new float[]{
                 0.85f, 0, 0, 0, -3,
                 0, 1.02f, 0, 0, 0,
@@ -250,7 +235,6 @@ public final class Effects {
     }
 
     private static ColorMatrix vintage() {
-
         return new ColorMatrix(new float[]{
                 1.08f, 0.08f, 0, 0, 5,
                 0.04f, 0.95f, 0.02f, 0, 3,
@@ -260,7 +244,6 @@ public final class Effects {
     }
 
     private static ColorMatrix retro() {
-
         return new ColorMatrix(new float[]{
                 1.10f, 0.05f, 0, 0, 8,
                 0.02f, 0.92f, 0.03f, 0, 4,
@@ -270,7 +253,6 @@ public final class Effects {
     }
 
     private static ColorMatrix cinematic() {
-
         return new ColorMatrix(new float[]{
                 1.15f, 0, 0, 0, -5,
                 0, 1.05f, 0, 0, 0,
@@ -280,7 +262,6 @@ public final class Effects {
     }
 
     private static ColorMatrix tealOrange() {
-
         return new ColorMatrix(new float[]{
                 1.15f, 0, 0, 0, 8,
                 0, 1.02f, 0, 0, 0,
@@ -290,7 +271,6 @@ public final class Effects {
     }
 
     private static ColorMatrix purple() {
-
         return new ColorMatrix(new float[]{
                 1.08f, 0, 0, 0, 5,
                 0, 0.85f, 0, 0, 0,
@@ -300,7 +280,6 @@ public final class Effects {
     }
 
     private static ColorMatrix dream() {
-
         return new ColorMatrix(new float[]{
                 1.08f, 0.04f, 0, 0, 12,
                 0, 1.02f, 0.03f, 0, 8,
@@ -310,7 +289,6 @@ public final class Effects {
     }
 
     private static ColorMatrix fade() {
-
         return new ColorMatrix(new float[]{
                 0.85f, 0, 0, 0, 35,
                 0, 0.85f, 0, 0, 35,
