@@ -21,6 +21,10 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
         @Override
         public void run() {
             adjustments.apply(BetoVideoView.this, getCurrentPosition());
+            if (adjustments.out > 0 && isPlaying() && player.getCurrentPosition() >= adjustments.out) {
+                player.pause();
+                if (completionListener != null) completionListener.onCompletion(player);
+            }
             postOnAnimation(this);
         }
     };
@@ -47,7 +51,7 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
         release();
         try {
             player = new MediaPlayer();
-            player.setDataSource(getContext(), uri);
+            player.setDataSource(getContext(), uri.buildUpon().fragment(null).build());
             player.setSurface(surface);
             player.setOnPreparedListener(mp -> {
                 prepared = true;
@@ -93,10 +97,24 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
     }
 
     public void pause() { if (prepared) player.pause(); }
-    public void seekTo(int position) { if (prepared) player.seekTo(position); }
+    public void seekTo(int position) {
+        if (!prepared) return;
+        int target = adjustments.in + position;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            player.seekTo(target, MediaPlayer.SEEK_CLOSEST);
+        } else {
+            player.seekTo(target);
+        }
+    }
     public boolean isPlaying() { return prepared && player.isPlaying(); }
-    public int getCurrentPosition() { return prepared ? player.getCurrentPosition() : 0; }
-    public int getDuration() { return prepared ? player.getDuration() : 0; }
+    public int getCurrentPosition() {
+        return prepared ? Math.max(0, player.getCurrentPosition() - adjustments.in) : 0;
+    }
+    public int getDuration() {
+        if (!prepared) return 0;
+        int end = adjustments.out > 0 ? adjustments.out : player.getDuration();
+        return end - adjustments.in;
+    }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
