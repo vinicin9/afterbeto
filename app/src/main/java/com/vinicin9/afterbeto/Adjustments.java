@@ -16,7 +16,8 @@ public class Adjustments {
     public final float[] values = {100, 0, 0, 0, 100, 0, 100, 100, 0, 0};
     public final TreeMap<Integer, float[]> keys = new TreeMap<>();
     public float speed = 1f;
-    public int easing = 1;
+    public final float[] curve = {0.42f, 0f, 0.58f, 1f};
+    public int offset = -1;
     private float[] lastColor;
 
     public static Adjustments of(String uri) {
@@ -28,11 +29,15 @@ public class Adjustments {
         return found;
     }
 
-    public static float ease(int type, float t) {
-        if (type == 1) return t * t * (3 - 2 * t);
-        if (type == 2) return t * t * t;
-        if (type == 3) return 1 - (1 - t) * (1 - t) * (1 - t);
-        return t;
+    public static float ease(float[] c, float t) {
+        float low = 0, high = 1, u = t;
+        for (int i = 0; i < 20; i++) {
+            u = (low + high) / 2;
+            float x = 3 * u * (1 - u) * ((1 - u) * c[0] + u * c[2]) + u * u * u;
+            if (x < t) low = u;
+            else high = u;
+        }
+        return 3 * u * (1 - u) * ((1 - u) * c[1] + u * c[3]) + u * u * u;
     }
 
     public float[] transformAt(int time) {
@@ -41,7 +46,7 @@ public class Adjustments {
         Map.Entry<Integer, float[]> b = keys.ceilingEntry(time);
         if (a == null) return b.getValue().clone();
         if (b == null || a.getKey().equals(b.getKey())) return a.getValue().clone();
-        float t = ease(easing, (time - a.getKey()) / (float) (b.getKey() - a.getKey()));
+        float t = ease(curve, (time - a.getKey()) / (float) (b.getKey() - a.getKey()));
         float[] out = new float[4];
         for (int i = 0; i < 4; i++) {
             out[i] = a.getValue()[i] + (b.getValue()[i] - a.getValue()[i]) * t;
