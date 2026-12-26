@@ -108,7 +108,7 @@ public class EditorActivity extends Activity {
 				layers.addAll(oldLayers);
 				durations.addAll(oldDurations);
 				currentLayer = savedInstanceState.getInt("layer");
-				timelineSeekBar.setLayers(durations, currentLayer);
+				timelineSeekBar.setLayers(layers, durations, currentLayer);
 			}
 			String uri = savedInstanceState.getString(KEY_URI);
 			if (uri != null) {
@@ -259,6 +259,7 @@ public class EditorActivity extends Activity {
 				tool("★\nPresets", v -> showEffects()), tool("✳\nEfeitos", v -> effectsMenu()));
 		root.addView(panel, cell(-1, -2, 0));
 
+		Icons.apply(root);
 		if (landscape) {
 			ScrollView page = new ScrollView(this);
 			page.setFitsSystemWindows(true);
@@ -309,7 +310,7 @@ public class EditorActivity extends Activity {
 			params.setMargins(dp(2), dp(2), dp(2), dp(2));
 			row.addView(item, params);
 		}
-		panel.addView(row, cell(-1, 52, 0));
+		panel.addView(row, cell(-1, 72, 0));
 	}
 
 	private void jump(int position) {
@@ -366,7 +367,7 @@ public class EditorActivity extends Activity {
 
 	private void selectLayer(int index) {
 		currentLayer = index;
-		timelineSeekBar.setLayers(durations, index);
+		timelineSeekBar.setLayers(layers, durations, index);
 		loadVideo(Uri.parse(layers.get(index)), 0, false);
 	}
 
@@ -379,7 +380,7 @@ public class EditorActivity extends Activity {
 		if (layers.isEmpty()) {
 			currentLayer = 0;
 			resetPlayer();
-			timelineSeekBar.setLayers(durations, 0);
+			timelineSeekBar.setLayers(layers, durations, 0);
 		} else {
 			selectLayer(Math.min(currentLayer, layers.size() - 1));
 		}
@@ -473,7 +474,7 @@ public class EditorActivity extends Activity {
 		layers.add(uri.toString());
 		durations.add(0);
 		currentLayer = layers.size() - 1;
-		timelineSeekBar.setLayers(durations, currentLayer);
+		timelineSeekBar.setLayers(layers, durations, currentLayer);
 		loadVideo(uri, 0, true);
 	}
 
@@ -489,11 +490,11 @@ public class EditorActivity extends Activity {
 			player = mp;
 			videoLoaded = true;
 			applyVolume();
-			playButton.setText("▶");
+			Icons.set(playButton, "▶");
 			videoDuration = Math.max(0, videoView.getDuration());
 			if (currentLayer < durations.size()) {
 				durations.set(currentLayer, videoDuration);
-				timelineSeekBar.setLayers(durations, currentLayer);
+				timelineSeekBar.setLayers(layers, durations, currentLayer);
 			}
 			timelineSeekBar.setMax(Math.max(1, videoDuration));
 			timelineSeekBar.setProgress(savedPosition);
@@ -507,7 +508,7 @@ public class EditorActivity extends Activity {
 			}
 		});
 		videoView.setOnCompletionListener(mp -> {
-			playButton.setText("▶");
+			Icons.set(playButton, "▶");
 			handler.removeCallbacks(timelineUpdater);
 			savedPosition = 0;
 			videoView.seekTo(1);
@@ -525,7 +526,7 @@ public class EditorActivity extends Activity {
 	private void resetPlayer() {
 		handler.removeCallbacks(timelineUpdater);
 		videoView.stopPlayback();
-		playButton.setText("▶");
+		Icons.set(playButton, "▶");
 		player = null;
 		videoUri = null;
 		videoLoaded = false;
@@ -547,13 +548,13 @@ public class EditorActivity extends Activity {
 		}
 
 		videoView.start();
-		playButton.setText("Ⅱ");
+		Icons.set(playButton, "Ⅱ");
 		handler.removeCallbacks(timelineUpdater);
 		handler.post(timelineUpdater);
 	}
 
 	private void pauseVideo() {
-		playButton.setText("▶");
+		Icons.set(playButton, "▶");
 		handler.removeCallbacks(timelineUpdater);
 		if (videoLoaded && videoView.isPlaying()) {
 			videoView.pause();
@@ -640,4 +641,3 @@ public class EditorActivity extends Activity {
 		super.onDestroy();
 	}
 }
-
