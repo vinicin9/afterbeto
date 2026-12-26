@@ -699,7 +699,7 @@ public class EditorActivity extends Activity {
         ).show();
     }
 
-    @Override
-    protected void onPause() {
+    // CICLO DE VIDA
 
-      
+    @Override
+    protected vo
