@@ -1,4 +1,3 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,26 +5,20 @@ plugins {
 }
 
 android {
-    namespace = "com.vincin9.afterbeto"
+    namespace = "com.vinicin9.afterbeto"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "com.vincin9.afterbeto"
         minSdk = 23
         targetSdk = 35
-
         versionCode = 2
         versionName = "1.3"
-
-        testInstrumentationRunner =
-            "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
-        debug {
-            isDebuggable = true
-        }
-
+        debug { isDebuggable = true }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -40,9 +33,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 
     buildFeatures {
         buildConfig = true
@@ -65,6 +56,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
-
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
