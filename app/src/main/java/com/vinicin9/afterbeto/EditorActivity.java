@@ -19,7 +19,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
@@ -47,7 +46,10 @@ public class EditorActivity extends Activity {
 	private TextView timeLabel;
 	private TextView clipLabel;
 
-	private SeekBar timelineSeekBar;
+	private TimelineView timelineSeekBar;
+	private final ArrayList<String> layers = new ArrayList<>();
+	private final ArrayList<Integer> durations = new ArrayList<>();
+	private int currentLayer = 0;
 	private TextView playButton;
 	private MediaPlayer player;
 	private boolean muted = false;
@@ -101,6 +103,14 @@ public class EditorActivity extends Activity {
 		createEditor();
 		if (savedInstanceState != null) {
 			restoreEffect(savedInstanceState.getString(KEY_EFFECT));
+			ArrayList<String> oldLayers = savedInstanceState.getStringArrayList("layers");
+			ArrayList<Integer> oldDurations = savedInstanceState.getIntegerArrayList("durations");
+			if (oldLayers != null && oldDurations != null) {
+				layers.addAll(oldLayers);
+				durations.addAll(oldDurations);
+				currentLayer = savedInstanceState.getInt("layer");
+				timelineSeekBar.setLayers(durations, currentLayer);
+			}
 			String uri = savedInstanceState.getString(KEY_URI);
 			if (uri != null) {
 				loadVideo(Uri.parse(uri),
@@ -115,6 +125,9 @@ public class EditorActivity extends Activity {
 		outState.putInt(KEY_WIDTH, projectWidth);
 		outState.putInt(KEY_HEIGHT, projectHeight);
 		outState.putString(KEY_EFFECT, selectedEffectName);
+		outState.putStringArrayList("layers", layers);
+		outState.putIntegerArrayList("durations", durations);
+		outState.putInt("layer", currentLayer);
 		if (videoUri != null) {
 			outState.putString(KEY_URI, videoUri.toString());
 			outState.putInt(KEY_POSITION, savedPosition);
@@ -140,7 +153,7 @@ public class EditorActivity extends Activity {
 		top.addView(tool("←", v -> finish()), cell(48, -1, 0));
 		formatLabel = label("After Beto  •  " + getFormatText(), 13);
 		top.addView(formatLabel, cell(0, -1, 1));
-		top.addView(tool("🗑", v -> resetPlayer()), cell(48, -1, 0));
+		top.addView(tool("🗑", v -> removeLayer()), cell(48, -1, 0));
 		top.addView(tool("⋯", v -> showFormatDialog()), cell(48, -1, 0));
 		root.addView(top, cell(-1, 48, 0));
 
@@ -217,31 +230,19 @@ public class EditorActivity extends Activity {
 		LinearLayout timeline = box(true, Color.BLACK);
 		timeLabel = label("00:00 / 00:00", 11);
 		timeline.addView(timeLabel);
-		timelineSeekBar = new SeekBar(this);
-		timelineSeekBar.setMax(1);
-		timelineSeekBar.setEnabled(false);
-		timelineSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+		timelineSeekBar = new TimelineView(this, new TimelineView.Listener() {
 			@Override
-			public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-				if (fromUser && videoLoaded) {
-					updateTimeLabel(progress);
-					if (!userSeeking) {
-						seekTo(progress);
-					}
-				}
-			}
-
-			@Override
-			public void onStartTrackingTouch(SeekBar bar) {
-				userSeeking = true;
-			}
-
-			@Override
-			public void onStopTrackingTouch(SeekBar bar) {
+			public void onSeek(int position) {
 				if (videoLoaded) {
-					seekTo(bar.getProgress());
+					pauseVideo();
+					seekTo(position);
+					updateTimeLabel(position);
 				}
-				userSeeking = false;
+			}
+
+			@Override
+			public void onSelect(int layer) {
+				selectLayer(layer);
 			}
 		});
 		timeline.addView(timelineSeekBar, cell(-1, -2, 0));
@@ -334,23 +335,34 @@ public class EditorActivity extends Activity {
 	}
 
 	private void showEffects() {
-		List<String> names = new ArrayList<>();
-		names.add("Sem efeito");
-		List<Effects.Preset> list = new ArrayList<>();
-		for (Effects.Preset preset : Effects.getAll()) {
-			list.add(preset);
-			names.add(preset.name);
+		new EffectsBrowser(this, preset -> {
+			if (preset == null) {
+				clearEffect();
+			} else {
+				applyEffect(preset);
+			}
+		}).show();
+	}
+
+	private void selectLayer(int index) {
+		currentLayer = index;
+		timelineSeekBar.setLayers(durations, index);
+		loadVideo(Uri.parse(layers.get(index)), 0, false);
+	}
+
+	private void removeLayer() {
+		if (layers.isEmpty()) {
+			return;
 		}
-		new AlertDialog.Builder(this)
-				.setTitle("Efeitos")
-				.setItems(names.toArray(new String[0]), (dialog, which) -> {
-					if (which == 0) {
-						clearEffect();
-					} else {
-						applyEffect(list.get(which - 1));
-					}
-				})
-				.show();
+		layers.remove(currentLayer);
+		durations.remove(currentLayer);
+		if (layers.isEmpty()) {
+			currentLayer = 0;
+			resetPlayer();
+			timelineSeekBar.setLayers(durations, 0);
+		} else {
+			selectLayer(Math.min(currentLayer, layers.size() - 1));
+		}
 	}
 
 	private void showFormatDialog() {
@@ -438,6 +450,10 @@ public class EditorActivity extends Activity {
 		} catch (SecurityException ignored) {
 		}
 
+		layers.add(uri.toString());
+		durations.add(0);
+		currentLayer = layers.size() - 1;
+		timelineSeekBar.setLayers(durations, currentLayer);
 		loadVideo(uri, 0, true);
 	}
 
@@ -455,7 +471,10 @@ public class EditorActivity extends Activity {
 			applyVolume();
 			playButton.setText("▶");
 			videoDuration = Math.max(0, videoView.getDuration());
-			timelineSeekBar.setEnabled(true);
+			if (currentLayer < durations.size()) {
+				durations.set(currentLayer, videoDuration);
+				timelineSeekBar.setLayers(durations, currentLayer);
+			}
 			timelineSeekBar.setMax(Math.max(1, videoDuration));
 			timelineSeekBar.setProgress(savedPosition);
 			updateTimeLabel(savedPosition);
@@ -497,7 +516,6 @@ public class EditorActivity extends Activity {
 		placeholder.setVisibility(View.VISIBLE);
 		timelineSeekBar.setProgress(0);
 		timelineSeekBar.setMax(1);
-		timelineSeekBar.setEnabled(false);
 		updateTimeLabel(0);
 		clipLabel.setText("Nenhum vídeo importado");
 	}
