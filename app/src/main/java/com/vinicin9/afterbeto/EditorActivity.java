@@ -240,6 +240,11 @@ public class EditorActivity extends Activity {
 			}
 
 			@Override
+			public void onTrim(int layer, int time, int mode) {
+				trimAt(time, mode);
+			}
+
+			@Override
 			public void onSelect(int layer) {
 				selectLayer(layer);
 			}
@@ -252,11 +257,11 @@ public class EditorActivity extends Activity {
 
 		LinearLayout panel = box(true, Color.rgb(34, 36, 52));
 		panel.setPadding(dp(5), dp(5), dp(5), dp(5));
-		addRow(panel, tool("◔\nVelocidade", v -> adjust(AdjustPanel.SPEED)), soon("⌈|\nInício"), soon("][\nDividir"), soon("|⌉\nFim"),
+		addRow(panel, tool("◔\nVelocidade", v -> adjust(AdjustPanel.SPEED)), tool("⌈|\nInício", v -> cut(0)), tool("][\nDividir", v -> cut(1)), tool("|⌉\nFim", v -> cut(2)),
 				tool("🔇\nMudo", v -> toggleMute()));
-		addRow(panel, tool("◑\nCor e preenchimento", v -> adjust(AdjustPanel.COLOR)), soon("▣\nBorda e sombra"), tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
+		addRow(panel, tool("◑\nCor e preenchimento", v -> adjust(AdjustPanel.FILL)), soon("▣\nBorda e sombra"), tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
 		addRow(panel, tool("✥\nMover e transformar", v -> adjust(AdjustPanel.TRANSFORM)), soon("◇\nEditar forma"),
-				tool("★\nPresets", v -> showEffects()), tool("✳\nEfeitos", v -> effectsMenu()));
+				tool("★\nPresets", v -> adjust(AdjustPanel.PRESETS)), tool("✳\nEfeitos", v -> effectsMenu()));
 		root.addView(panel, cell(-1, -2, 0));
 
 		Icons.apply(root);
@@ -331,6 +336,19 @@ public class EditorActivity extends Activity {
 		if (videoLoaded && player != null) {
 			float volume = muted ? 0f : 1f;
 			player.setVolume(volume, volume);
+		}
+	}
+
+	private void cut(int mode) {
+		trimAt(videoView.getCurrentPosition(), mode);
+	}
+
+	private void trimAt(int time, int mode) {
+		pauseVideo();
+		if (videoLoaded && Clips.cut(layers, durations, currentLayer, time, mode)) {
+			selectLayer(currentLayer);
+		} else {
+			message("Posicione o corte dentro do vídeo.");
 		}
 	}
 
@@ -471,11 +489,12 @@ public class EditorActivity extends Activity {
 		} catch (SecurityException ignored) {
 		}
 
-		layers.add(uri.toString());
+		Uri clip = Uri.parse(uri.toString() + "#" + System.nanoTime());
+		layers.add(clip.toString());
 		durations.add(0);
 		currentLayer = layers.size() - 1;
 		timelineSeekBar.setLayers(layers, durations, currentLayer);
-		loadVideo(uri, 0, true);
+		loadVideo(clip, 0, true);
 	}
 
 	private void loadVideo(Uri uri, int startPosition, boolean announce) {
