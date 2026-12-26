@@ -14,6 +14,7 @@ public class TimelineView extends View {
     public interface Listener {
         void onSeek(int position);
         void onSelect(int layer);
+        void onTrim(int layer, int time, int mode);
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -21,7 +22,7 @@ public class TimelineView extends View {
     private final Listener listener;
     private List<Integer> durations = new ArrayList<>();
     private final List<Adjustments> clips = new ArrayList<>();
-    private int time, dragRow = -1, startOffset;
+    private int time, dragRow = -1, startOffset, edge = -1, trim;
     private int selected, position, max = 1, startPosition;
     private float downX;
     private boolean dragging;
@@ -98,6 +99,12 @@ public class TimelineView extends View {
             paint.setColor(Color.rgb(30, 32, 48));
             canvas.drawRect(start + dp(2), top + dp(2), end - dp(2), top + dp(30), paint);
             paint.setColor(Color.WHITE);
+            if (i == selected) {
+                float l = start + (i == dragRow && edge == 0 ? trim * pixelsPerMs() : 0);
+                float r = end + (i == dragRow && edge == 2 ? trim * pixelsPerMs() : 0);
+                canvas.drawRoundRect(l, top, l + dp(7), top + dp(32), dp(3), dp(3), paint);
+                canvas.drawRoundRect(r - dp(7), top, r, top + dp(32), dp(3), dp(3), paint);
+            }
             canvas.drawText("Vídeo " + (i + 1), Math.max(start, 0) + dp(8), top + dp(20), paint);
         }
         paint.setColor(Color.rgb(255, 65, 45));
@@ -112,6 +119,8 @@ public class TimelineView extends View {
             startPosition = time;
             dragging = false;
             dragRow = -1;
+            edge = -1;
+            trim = 0;
             int row = (int) Math.floor((event.getY() - dp(26)) / dp(36));
             if (row >= 0 && row < clips.size()) {
                 float left = getWidth() / 2f + (offset(row) - time) * pixelsPerMs();
@@ -119,6 +128,8 @@ public class TimelineView extends View {
                 if (downX >= left && downX <= right) {
                     dragRow = row;
                     startOffset = offset(row);
+                    if (row == selected && downX - left < dp(18)) edge = 0;
+                    else if (row == selected && right - downX < dp(18)) edge = 2;
                 }
             }
             getParent().requestDisallowInterceptTouchEvent(true);
@@ -127,7 +138,9 @@ public class TimelineView extends View {
             if (dragging || Math.abs(moved) > dp(8)) {
                 dragging = true;
                 int delta = (int) (moved / pixelsPerMs());
-                if (dragRow >= 0) {
+                if (edge >= 0) {
+                    trim = delta;
+                } else if (dragRow >= 0) {
                     clips.get(dragRow).offset = Math.max(0, startOffset + delta);
                 } else {
                     time = Math.max(0, startPosition - delta);
@@ -138,6 +151,12 @@ public class TimelineView extends View {
             }
         } else if (action == MotionEvent.ACTION_UP && !dragging && dragRow >= 0) {
             listener.onSelect(dragRow);
+        } else if (action == MotionEvent.ACTION_UP && edge >= 0) {
+            int length = durations.get(dragRow);
+            listener.onTrim(dragRow, edge == 0 ? trim : length + trim, edge);
+            trim = 0;
+            edge = -1;
+            invalidate();
         }
         return true;
     }
