@@ -86,6 +86,7 @@ public class EffectsBrowser {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         dialog.setContentView(root);
+        dialog.getWindow().setWindowAnimations(android.R.style.Animation_InputMethod);
         refresh();
     }
 
