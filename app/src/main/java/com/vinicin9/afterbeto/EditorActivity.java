@@ -21,7 +21,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.VideoView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +37,7 @@ public class EditorActivity extends Activity {
 
 	private FrameLayout previewFrame;
 	private FrameLayout previewStage;
-	private VideoView videoView;
+	private BetoVideoView videoView;
 	private View effectOverlay;
 
 	private TextView placeholder;
@@ -162,7 +161,7 @@ public class EditorActivity extends Activity {
 		previewFrame = new FrameLayout(this);
 		previewFrame.setBackgroundColor(Color.BLACK);
 		previewStage.addView(previewFrame, new FrameLayout.LayoutParams(dp(1), dp(1), Gravity.CENTER));
-		videoView = new VideoView(this);
+		videoView = new BetoVideoView(this);
 		videoView.setVisibility(View.GONE);
 		previewFrame.addView(videoView, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 		effectOverlay = new View(this);
@@ -253,11 +252,11 @@ public class EditorActivity extends Activity {
 
 		LinearLayout panel = box(true, Color.rgb(34, 36, 52));
 		panel.setPadding(dp(5), dp(5), dp(5), dp(5));
-		addRow(panel, soon("◔\nVelocidade"), soon("⌈|\nInício"), soon("][\nDividir"), soon("|⌉\nFim"),
+		addRow(panel, tool("◔\nVelocidade", v -> adjust(AdjustPanel.SPEED)), soon("⌈|\nInício"), soon("][\nDividir"), soon("|⌉\nFim"),
 				tool("🔇\nMudo", v -> toggleMute()));
-		addRow(panel, soon("◑\nCor e preenchimento"), soon("▣\nBorda e sombra"), soon("≋\nOpacidade"));
-		addRow(panel, soon("✥\nMover e transformar"), soon("◇\nEditar forma"),
-				tool("★\nPresets", v -> showEffects()), tool("✳\nEfeitos", v -> showEffects()));
+		addRow(panel, tool("◑\nCor e preenchimento", v -> adjust(AdjustPanel.COLOR)), soon("▣\nBorda e sombra"), tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
+		addRow(panel, tool("✥\nMover e transformar", v -> adjust(AdjustPanel.TRANSFORM)), soon("◇\nEditar forma"),
+				tool("★\nPresets", v -> showEffects()), tool("✳\nEfeitos", v -> effectsMenu()));
 		root.addView(panel, cell(-1, -2, 0));
 
 		if (landscape) {
@@ -332,6 +331,27 @@ public class EditorActivity extends Activity {
 			float volume = muted ? 0f : 1f;
 			player.setVolume(volume, volume);
 		}
+	}
+
+	private void adjust(int mode) {
+		if (!videoLoaded) {
+			message("Importe um vídeo primeiro.");
+			return;
+		}
+		AdjustPanel.show(this, videoView, mode);
+	}
+
+	private void effectsMenu() {
+		new AlertDialog.Builder(this)
+				.setTitle("Efeitos")
+				.setItems(new String[]{"Brilho e cor", "Filtros"}, (dialog, which) -> {
+					if (which == 0) {
+						adjust(AdjustPanel.COLOR);
+					} else {
+						showEffects();
+					}
+				})
+				.show();
 	}
 
 	private void showEffects() {
@@ -609,7 +629,6 @@ public class EditorActivity extends Activity {
 
 	@Override
 	protected void onStop() {
-		videoLoaded = false;
 		userSeeking = false;
 		super.onStop();
 	}
@@ -621,3 +640,4 @@ public class EditorActivity extends Activity {
 		super.onDestroy();
 	}
 }
+
