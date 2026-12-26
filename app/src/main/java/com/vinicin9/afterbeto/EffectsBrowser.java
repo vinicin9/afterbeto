@@ -1,0 +1,160 @@
+package com.vinicin9.afterbeto;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+public class EffectsBrowser {
+    public interface Picker {
+        void pick(Effects.Preset preset);
+    }
+
+    private final Activity activity;
+    private final Picker picker;
+    private final Dialog dialog;
+    private final LinearLayout grid;
+    private final LinearLayout chips;
+    private final List<String> categories = new ArrayList<>();
+    private String category = "Todos";
+    private String query = "";
+
+    public EffectsBrowser(Activity activity, Picker picker) {
+        this.activity = activity;
+        this.picker = picker;
+        dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar);
+
+        Set<String> found = new LinkedHashSet<>();
+        found.add("Todos");
+        int count = 0;
+        for (Effects.Preset preset : Effects.getAll()) {
+            found.add(String.valueOf(preset.category));
+            count++;
+        }
+        categories.addAll(found);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(18, 14, 30));
+        root.setFitsSystemWindows(true);
+
+        TextView header = text("✕   Navegador de efeitos  •  " + count, 16);
+        header.setOnClickListener(v -> dialog.dismiss());
+        root.addView(header, new LinearLayout.LayoutParams(-1, dp(52)));
+
+        EditText search = new EditText(activity);
+        search.setHint("Buscar efeito");
+        search.setHintTextColor(Color.GRAY);
+        search.setTextColor(Color.WHITE);
+        search.setSingleLine(true);
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                query = s.toString().toLowerCase();
+                refresh();
+            }
+
+            public void afterTextChanged(Editable s) {
+            }
+        });
+        root.addView(search);
+
+        HorizontalScrollView chipScroll = new HorizontalScrollView(activity);
+        chips = new LinearLayout(activity);
+        chipScroll.addView(chips);
+        root.addView(chipScroll);
+
+        ScrollView scroll = new ScrollView(activity);
+        grid = new LinearLayout(activity);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(grid);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        dialog.setContentView(root);
+        refresh();
+    }
+
+    public void show() {
+        dialog.show();
+    }
+
+    private void refresh() {
+        chips.removeAllViews();
+        for (String name : categories) {
+            TextView chip = text(name, 12);
+            chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            chip.setBackgroundColor(name.equals(category)
+                    ? Color.rgb(125, 80, 220) : Color.rgb(36, 30, 55));
+            chip.setOnClickListener(v -> {
+                category = name;
+                refresh();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+            params.setMargins(dp(4), dp(4), dp(4), dp(8));
+            chips.addView(chip, params);
+        }
+
+        List<View> tiles = new ArrayList<>();
+        tiles.add(tile("Sem efeito", Color.DKGRAY, null));
+        for (Effects.Preset preset : Effects.getAll()) {
+            boolean inCategory = category.equals("Todos")
+                    || category.equals(String.valueOf(preset.category));
+            if (inCategory && preset.name.toLowerCase().contains(query)) {
+                tiles.add(tile(preset.name, preset.overlayColor | 0xFF000000, preset));
+            }
+        }
+
+        grid.removeAllViews();
+        for (int i = 0; i < tiles.size(); i += 2) {
+            LinearLayout row = new LinearLayout(activity);
+            row.addView(tiles.get(i), cell());
+            row.addView(i + 1 < tiles.size() ? tiles.get(i + 1) : new View(activity), cell());
+            grid.addView(row);
+        }
+    }
+
+    private LinearLayout.LayoutParams cell() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(88), 1);
+        params.setMargins(dp(3), dp(3), dp(3), dp(3));
+        return params;
+    }
+
+    private TextView tile(String name, int color, Effects.Preset preset) {
+        TextView view = text(name, 14);
+        view.setBackgroundColor(color);
+        view.setShadowLayer(4, 0, 1, Color.BLACK);
+        view.setOnClickListener(v -> {
+            picker.pick(preset);
+            dialog.dismiss();
+        });
+        return view;
+    }
+
+    private TextView text(String value, int size) {
+        TextView view = new TextView(activity);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(Color.WHITE);
+        view.setGravity(Gravity.CENTER);
+        return view;
+    }
+
+    private int dp(int value) {
+        return (int) (value * activity.getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
