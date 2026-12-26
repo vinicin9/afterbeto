@@ -18,6 +18,9 @@ public class Adjustments {
     public float speed = 1f;
     public final float[] curve = {0.42f, 0f, 0.58f, 1f};
     public int offset = -1;
+    public int in, out, fill;
+    public int fillAmount = 50;
+    private int lastFill;
     private float[] lastColor;
 
     public static Adjustments of(String uri) {
@@ -64,7 +67,9 @@ public class Adjustments {
         view.setAlpha(values[4] / 100f);
 
         float[] color = Arrays.copyOfRange(values, 5, 10);
-        if (Arrays.equals(color, lastColor) && view.getTag() == this) return;
+        int tint = fill * 101 + fillAmount;
+        if (tint == lastFill && Arrays.equals(color, lastColor) && view.getTag() == this) return;
+        lastFill = tint;
         lastColor = color;
         view.setTag(this);
         Paint paint = new Paint();
@@ -94,6 +99,12 @@ public class Adjustments {
         float m = 1 - 2 * n;
         result.postConcat(new ColorMatrix(new float[]{
                 m, 0, 0, 0, 255 * n, 0, m, 0, 0, 255 * n, 0, 0, m, 0, 255 * n, 0, 0, 0, 1, 0}));
+        if (fill != 0) {
+            float f = fillAmount / 100f, q = 1 - f;
+            result.postConcat(new ColorMatrix(new float[]{
+                    q, 0, 0, 0, ((fill >> 16) & 255) * f, 0, q, 0, 0, ((fill >> 8) & 255) * f,
+                    0, 0, q, 0, (fill & 255) * f, 0, 0, 0, 1, 0}));
+        }
         return result;
     }
 }
