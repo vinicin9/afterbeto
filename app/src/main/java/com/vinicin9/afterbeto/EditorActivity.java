@@ -431,7 +431,7 @@ setContentView(root);
 }
 }
 private View novaBar;
-private void showPanel(View panel) {
+void showPanel(View panel) {
 if (novaBar != null) novaBar.setVisibility(panel == null ? View.VISIBLE : View.GONE);
 for (View v : new View[]{editorToolsPanel, transformPanel}) {
 v.setVisibility(v == panel ? View.VISIBLE : View.GONE);
