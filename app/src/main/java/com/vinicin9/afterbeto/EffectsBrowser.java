@@ -46,12 +46,8 @@ public class EffectsBrowser {
 
         Set<String> found = new LinkedHashSet<>();
         found.add("Todos");
-        int count = MotionPreset.values().length;
+        int count = MotionPreset.values().length + Fx.NAMES.length;
         for (MotionPreset p : MotionPreset.values()) found.add(p.category);
-        for (Effects.Preset preset : Effects.getAll()) {
-            found.add(String.valueOf(preset.category));
-            count++;
-        }
         found.add("Distorção");
         found.add("Estilizar");
         categories.addAll(found);
@@ -141,7 +137,7 @@ public class EffectsBrowser {
             tiles.add(card);
         }
         for (int i = 0; i < Fx.NAMES.length; i++) {
-            if (!(category.equals("Todos") || category.equals(i < 10 ? "Distorção" : "Estilizar"))
+            if (!(category.equals("Todos") || category.equals(i < 10 || i >= 18 ? "Distorção" : "Estilizar"))
                     || !Fx.NAMES[i].toLowerCase().contains(query)) continue;
             final int index = i;
             android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
@@ -160,14 +156,6 @@ public class EffectsBrowser {
             });
             tiles.add(card);
         }
-        for (Effects.Preset preset : Effects.getAll()) {
-            boolean inCategory = category.equals("Todos")
-                    || category.equals(String.valueOf(preset.category));
-            if (inCategory && preset.name.toLowerCase().contains(query)) {
-                tiles.add(tile(preset.name, preset.overlayColor | 0xFF000000, preset));
-            }
-        }
-
         grid.removeAllViews();
         LinearLayout row = null;
         int size = (activity.getResources().getDisplayMetrics().widthPixels - dp(18)) / 3;
