@@ -66,17 +66,34 @@ final class Fx {
         return RenderEffect.createRuntimeShaderEffect(shader, "content");
     }
 
+    static RenderEffect ae(AeEffects.Effect e, float w, float h, float t, float s, float seed) {
+        try {
+            RuntimeShader shader = new RuntimeShader(AeEffects.source(e));
+            shader.setFloatUniform("res", w, h);
+            shader.setFloatUniform("t", t);
+            shader.setFloatUniform("s", s);
+            shader.setFloatUniform("seed", seed);
+            return RenderEffect.createRuntimeShaderEffect(shader, "content");
+        } catch (IllegalArgumentException error) {
+            android.util.Log.w("Fx", e.name, error);
+            return null;
+        }
+    }
+
     static void distort(View view, Adjustments a, int ms) {
         if (Build.VERSION.SDK_INT < 33 || view == null || view.getWidth() == 0) return;
         StringBuilder key = new StringBuilder();
         RenderEffect chain = null;
         for (FxLayer f : a.fx) {
             int k = java.util.Arrays.asList(NAMES).indexOf(f.label());
-            if (!f.type.startsWith(FxLayer.SHADER) || k < 0) continue;
+            AeEffects.Effect ae = k < 0 ? f.effect() : null;
+            if (!f.type.startsWith(FxLayer.SHADER) || (k < 0 && ae == null)) continue;
             float[] v = params(f, ms);
             if (v[0] == 0) continue;
-            key.append(k).append(' ').append(ms).append(' ').append(java.util.Arrays.toString(v)).append(view.getWidth());
-            RenderEffect next = effect(k, view.getWidth(), view.getHeight(), ms / 1000f * v[1], v[0], v[2]);
+            key.append(f.label()).append(' ').append(ms).append(' ').append(java.util.Arrays.toString(v)).append(view.getWidth());
+            RenderEffect next = k >= 0 ? effect(k, view.getWidth(), view.getHeight(), ms / 1000f * v[1], v[0], v[2])
+                    : ae(ae, view.getWidth(), view.getHeight(), ms / 1000f * v[1], v[0], v[2]);
+            if (next == null) continue;
             chain = chain == null ? next : RenderEffect.createChainEffect(next, chain);
         }
         String tag = key.length() == 0 ? null : key.toString();
@@ -123,6 +140,11 @@ final class Fx {
     }
 
     static void browse(EditorBase editor, EffectsBrowser browser) {
+        browser.extra = name -> {
+            if (editor.videoUri == null) editor.message("Selecione um clipe primeiro.");
+            else if (Build.VERSION.SDK_INT < 33) editor.message("Este efeito precisa do Android 13 ou mais novo.");
+            else add(editor, FxLayer.SHADER + name);
+        };
         browser.distortion = i -> {
             if (editor.videoUri == null) {
                 editor.message("Selecione um clipe primeiro.");
