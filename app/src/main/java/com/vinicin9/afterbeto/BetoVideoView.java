@@ -39,6 +39,31 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
     public void setOnCompletionListener(MediaPlayer.OnCompletionListener l) { completionListener = l; }
     public void setOnErrorListener(MediaPlayer.OnErrorListener l) { errorListener = l; }
 
+    private MediaPlayer ahead;
+    private Uri aheadUri;
+    private boolean aheadReady;
+
+    /** Deixa o próximo clipe preparado para a troca não travar. */
+    void preload(Uri value) {
+        dropAhead();
+        try {
+            ahead = new MediaPlayer();
+            aheadUri = value;
+            ahead.setDataSource(getContext(), value.buildUpon().fragment(null).build());
+            ahead.setOnPreparedListener(mp -> aheadReady = true);
+            ahead.prepareAsync();
+        } catch (Exception e) {
+            dropAhead();
+        }
+    }
+
+    private void dropAhead() {
+        if (ahead != null) ahead.release();
+        ahead = null;
+        aheadUri = null;
+        aheadReady = false;
+    }
+
     public void setVideoURI(Uri value) {
         uri = value;
         adjustments = Adjustments.of(value.toString());
@@ -51,18 +76,29 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
         }
         release();
         try {
-            player = new MediaPlayer();
-            player.setDataSource(getContext(), uri.buildUpon().fragment(null).build());
+            boolean ready = aheadReady && uri.equals(aheadUri);
+            if (ready) {
+                player = ahead;
+                ahead = null;
+                dropAhead();
+            } else {
+                player = new MediaPlayer();
+                player.setDataSource(getContext(), uri.buildUpon().fragment(null).build());
+            }
             player.setSurface(surface);
-            player.setOnPreparedListener(mp -> {
+            MediaPlayer.OnPreparedListener done = mp -> {
                 prepared = true;
                 pending = true;
                 adjustments.source = mp.getDuration();
                 if (preparedListener != null) preparedListener.onPrepared(mp);
-            });
+            };
+            player.setOnPreparedListener(done);
             player.setOnCompletionListener(completionListener);
             player.setOnErrorListener(errorListener);
-            player.prepareAsync();
+            if (ready) {
+                MediaPlayer current = player;
+                post(() -> { if (player == current) done.onPrepared(current); });
+            } else player.prepareAsync();
         } catch (Exception e) {
             if (errorListener != null) errorListener.onError(player, 0, 0);
         }
@@ -77,6 +113,7 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
     }
 
     public void stopPlayback() {
+        dropAhead();
         release();
         uri = null;
         adjustments = new Adjustments();
