@@ -186,6 +186,29 @@ public class EffectsBrowser {
             tiles.add(card);
         }
 
+        for (String[] famous : MoreFx.LIST) {
+            if (!category.equals("Todos") || !famous[0].toLowerCase().contains(query)) continue;
+            android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
+            android.widget.ImageView image = new android.widget.ImageView(activity);
+            image.setImageBitmap(gojo);
+            image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                image.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                    if (r > l && b > t)
+                        v.setRenderEffect(Fx.ae(MoreFx.source(famous[0]), r - l, b - t, 0.4f, 0.7f, 2, 1));
+                });
+            card.addView(image);
+            TextView name = text(famous[0], 12);
+            name.setShadowLayer(6, 0, 1, Color.BLACK);
+            name.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            card.addView(name);
+            card.setOnClickListener(v -> {
+                dialog.dismiss();
+                extra.accept(famous[0]);
+            });
+            tiles.add(card);
+        }
+
         if (category.equals("Todos") && query.isEmpty()) {
             TextView combos = text("✚ 1000\ncombinações", 14);
             combos.setGravity(Gravity.CENTER);
