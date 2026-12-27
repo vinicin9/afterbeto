@@ -27,6 +27,15 @@ public class TimelineView extends View {
     private final List<Adjustments> clips = new ArrayList<>();
 
     private int time;
+    private float zoom = 1, pinch;
+    private boolean pinched;
+    private final Runnable hold = () -> {
+        edge = -1;
+        picked = true;
+        selected = dragRow;
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        invalidate();
+    };
     private int dragRow = -1;
     private int startOffset;
     private int edge = -1;
@@ -115,7 +124,7 @@ public class TimelineView extends View {
     }
 
     private float pixelsPerMs() {
-        return dp(10) / 1000f;
+        return dp(10) * zoom / 1000f;
     }
 
     @Override
@@ -124,7 +133,7 @@ public class TimelineView extends View {
 
         setMeasuredDimension(
                 MeasureSpec.getSize(widthSpec),
-                (int) dp(40 + rows * 36)
+                (int) dp(40 + rows * 56)
         );
     }
 
@@ -162,7 +171,7 @@ public class TimelineView extends View {
 
         for (int i = 0; i < durations.size(); i++) {
 
-            float top = dp(26 + i * 36);
+            float top = dp(26 + i * 56);
 
             float start = zero
                     + offset(i) * pixelsPerMs();
@@ -181,7 +190,7 @@ public class TimelineView extends View {
                     start,
                     top,
                     end,
-                    top + dp(32),
+                    top + dp(50),
                     dp(5),
                     dp(5),
                     paint
@@ -193,16 +202,16 @@ public class TimelineView extends View {
                     start + dp(2),
                     top + dp(2),
                     end - dp(2),
-                    top + dp(30),
+                    top + dp(48),
                     paint
             );
 
             paint.setColor(Color.rgb(245, 197, 66));
-            for (int key : clips.get(i).fxKeys.keySet()) {
+            for (FxLayer f : clips.get(i).fx) for (int key : f.keys.keySet()) {
                 float x = start + key * pixelsPerMs();
                 canvas.save();
-                canvas.rotate(45, x, top + dp(26));
-                canvas.drawRect(x - dp(3), top + dp(23), x + dp(3), top + dp(29), paint);
+                canvas.rotate(45, x, top + dp(36));
+                canvas.drawRect(x - dp(7), top + dp(29), x + dp(7), top + dp(43), paint);
                 canvas.restore();
             }
 
@@ -220,13 +229,13 @@ public class TimelineView extends View {
 
                 canvas.drawRoundRect(
                         left, top,
-                        left + dp(7), top + dp(32),
+                        left + dp(7), top + dp(50),
                         dp(3), dp(3), paint
                 );
 
                 canvas.drawRoundRect(
                         right - dp(7), top,
-                        right, top + dp(32),
+                        right, top + dp(50),
                         dp(3), dp(3), paint
                 );
             }
@@ -255,7 +264,23 @@ public class TimelineView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
 
-        int action = event.getAction();
+        int action = event.getActionMasked();
+
+        if (event.getPointerCount() > 1) {
+            removeCallbacks(hold);
+            float span = Math.abs(event.getX(0) - event.getX(1));
+            if (action == MotionEvent.ACTION_MOVE && pinch > dp(20))
+                zoom = Math.max(0.3f, Math.min(12, zoom * span / pinch));
+            pinch = span;
+            pinched = true;
+            dragging = false;
+            trim = 0;
+            invalidate();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_DOWN) { pinched = false; pinch = 0; }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) removeCallbacks(hold);
+        if (pinched) return true;
 
         if (action == MotionEvent.ACTION_DOWN) {
 
@@ -272,7 +297,7 @@ public class TimelineView extends View {
             trim = 0;
 
             int row = (int) Math.floor(
-                    (downY - dp(26)) / dp(36)
+                    (downY - dp(26)) / dp(56)
             );
 
             if (row >= 0 && row < clips.size()) {
@@ -289,13 +314,8 @@ public class TimelineView extends View {
                     dragRow = row;
                     startOffset = offset(row);
 
-                    if (picked && row == selected
-                            && downX - left < dp(18)) {
-                        edge = 0;
-                    } else if (picked && row == selected
-                            && right - downX < dp(18)) {
-                        edge = 2;
-                    }
+                    edge = downX < (left + right) / 2 ? 0 : 2;
+                    postDelayed(hold, 400);
                 }
             }
 
@@ -308,6 +328,7 @@ public class TimelineView extends View {
         } else if (action == MotionEvent.ACTION_MOVE) {
 
             float moved = event.getX() - downX;
+            if (Math.abs(moved) > dp(8) || Math.abs(event.getY() - downY) > dp(8)) removeCallbacks(hold);
 
             if (dragRow >= 0 && (all || clips.get(dragRow).locked)) {
                 if (all && (dragging || Math.abs(moved) > dp(8))) {
@@ -323,13 +344,13 @@ public class TimelineView extends View {
 
             // Arrastar o clipe selecionado para cima ou para baixo troca a camada.
             if (picked && dragRow >= 0 && dragRow == selected && edge < 0) {
-                int target = dragRow + Math.round((event.getY() - downY) / dp(36));
+                int target = dragRow + Math.round((event.getY() - downY) / dp(56));
                 if (target != dragRow && target >= 0 && target < clips.size()) {
                     java.util.Collections.swap(uriList, dragRow, target);
                     java.util.Collections.swap(valueList, dragRow, target);
                     java.util.Collections.swap(durations, dragRow, target);
                     java.util.Collections.swap(clips, dragRow, target);
-                    downY += (target - dragRow) * dp(36);
+                    downY += (target - dragRow) * dp(56);
                     dragRow = selected = target;
                     reordered = dragging = true;
                 }
@@ -344,6 +365,8 @@ public class TimelineView extends View {
                 );
 
                 if (edge >= 0) {
+                    picked = true;
+                    selected = dragRow;
 
                     trim = delta;
 
@@ -366,7 +389,7 @@ public class TimelineView extends View {
 
         } else if (action == MotionEvent.ACTION_UP) {
 
-            if (dragging) {
+            if (dragging && (edge < 0 || dragRow < 0)) {
                 dragging = false;
                 if (reordered) listener.onSelect(dragRow);
                 invalidate();
@@ -382,7 +405,9 @@ public class TimelineView extends View {
                 return true;
             }
 
-            if (dragRow >= 0 && edge >= 0 && !clips.get(dragRow).locked) {
+            if (dragging && dragRow >= 0 && edge >= 0 && !clips.get(dragRow).locked) {
+                dragging = false;
+                listener.onSelect(dragRow);
 
                 int length = durations.get(dragRow);
 
