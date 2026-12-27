@@ -353,6 +353,23 @@ p.setMargins(dp(5), 0, dp(5), 0);
 transport.addView(t, p);
 }
 transport.setGravity(Gravity.CENTER);
+android.content.SharedPreferences ui = getSharedPreferences("ui", MODE_PRIVATE);
+android.widget.ScrollView area = new android.widget.ScrollView(this);
+TextView grip = label("━━━", 12);
+float[] drag = new float[2];
+grip.setOnTouchListener((v, e) -> {
+if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+drag[0] = e.getRawY();
+drag[1] = area.getHeight();
+} else if (e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+int high = (int) Math.max(dp(90), Math.min(getResources().getDisplayMetrics().heightPixels * .5f, drag[1] + drag[0] - e.getRawY()));
+area.getLayoutParams().height = high;
+area.requestLayout();
+ui.edit().putInt("timeline", high).apply();
+}
+return true;
+});
+root.addView(grip, cell(-1, 24, 0));
 root.addView(transport, cell(-1, 52, 0));
 LinearLayout timeline = box(true, Color.BLACK);
 timeLabel = label("00:00 / 00:00", 11);
@@ -381,7 +398,8 @@ clipLabel = label("Nenhum vídeo importado", 10);
 clipLabel.setBackgroundColor(Color.rgb(60, 63, 82));
 timeline.addView(clipLabel, cell(-1, 30, 0));
 clipLabel.setVisibility(View.GONE);
-root.addView(timeline, cell(-1, -2, 0));
+area.addView(timeline);
+root.addView(area, new LinearLayout.LayoutParams(-1, ui.getInt("timeline", dp(200))));
 editorToolsPanel = box(true, EditorSettings.color(this, EditorSettings.PANEL));
 editorToolsPanel.setPadding(dp(5), dp(5), dp(5), dp(5));
 LinearLayout panel = editorToolsPanel;
