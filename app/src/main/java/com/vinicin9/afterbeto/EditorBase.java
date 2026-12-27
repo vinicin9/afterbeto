@@ -79,7 +79,7 @@ abstract class EditorBase extends Activity {
         return end;
     }
 
-    private void open(int i, int local, boolean play) {
+    void open(int i, int local, boolean play) {
         currentLayer = i;
         timelineSeekBar.setLayers(layers, durations, i);
         loadVideo(Uri.parse(layers.get(i)), local, false);
