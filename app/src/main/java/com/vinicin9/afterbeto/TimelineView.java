@@ -1,3 +1,4 @@
+
 package com.vinicin9.afterbeto;
 
 import android.content.Context;
@@ -174,6 +175,15 @@ public class TimelineView extends View {
                     top + dp(30),
                     paint
             );
+
+            paint.setColor(Color.rgb(245, 197, 66));
+            for (int key : clips.get(i).fxKeys.keySet()) {
+                float x = start + key * pixelsPerMs();
+                canvas.save();
+                canvas.rotate(45, x, top + dp(26));
+                canvas.drawRect(x - dp(3), top + dp(23), x + dp(3), top + dp(29), paint);
+                canvas.restore();
+            }
 
             paint.setColor(Color.WHITE);
 
