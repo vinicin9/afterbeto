@@ -62,7 +62,7 @@ final class Layers {
         b.keys.putAll(a.keys);
         TransformPanel.cut(from, key, 0, 1);
         int length = (a.out > 0 ? a.out : a.source) - a.in;
-        b.offset = e.total();
+        b.offset = 0;
         e.layers.add(key);
         e.durations.add(length);
         e.open(e.layers.size() - 1, 0, false);
