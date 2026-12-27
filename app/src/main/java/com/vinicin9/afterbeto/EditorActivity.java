@@ -105,6 +105,7 @@ a.out = item.optInt("out", a.out);
 a.offset = item.optInt("offset", a.offset);
 Fx.load(item, a);
 a.motion = item.has("motion") ? item.optString("motion") : null;
+Fx.migrate(a);
 }
 private void restoreProject(JSONObject data) {
 try {
@@ -395,13 +396,10 @@ tool("◑\nCor e preenchimento", v -> adjust(AdjustPanel.FILL)),
 tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
 addRow(panel,
 tool("✥\nMover e transformar", v -> openTransform()),
-libraryButton = tool("▣\nBiblioteca", v -> openPinterestLibrary()),
+libraryButton = tool("▣\nBiblioteca", v -> openVideoPicker()),
 tool("✳\nEfeitos", v -> showEffects()));
 root.addView(panel, cell(-1, -2, 0));
 Icons.apply(root);
-libraryButton.setForeground(null);
-libraryButton.setPadding(0, dp(14), 0, 0);
-libraryButton.setCompoundDrawables(null, pinterest(), null, null);
 transformPanel = new TransformPanel(this, videoView,
 () -> showPanel(editorToolsPanel),
 () -> videoView.isPlaying() ? videoView.getCurrentPosition() : savedPosition,
@@ -419,12 +417,7 @@ setContentView(page);
 setContentView(root);
 }
 }
-private android.graphics.drawable.Drawable pinterest() {
-android.graphics.drawable.Drawable d = getDrawable(R.drawable.ic_pinterest).mutate();
-d.setTint(libraryButton.getCurrentTextColor());
-d.setBounds(0, 0, dp(24), dp(24));
-return d;
-}
+
 private void showPanel(View panel) {
 for (View v : new View[]{editorToolsPanel, transformPanel}) {
 v.setVisibility(v == panel ? View.VISIBLE : View.GONE);
@@ -446,9 +439,6 @@ message("Importe um vídeo primeiro.");
 return;
 }
 showPanel(transformPanel);
-}
-private void openPinterestLibrary() {
-startActivity(new Intent(this, PinterestLibraryActivity.class));
 }
 private LinearLayout box(boolean vertical, int color) {
 LinearLayout layout = new LinearLayout(this);
@@ -517,13 +507,10 @@ AdjustPanel.show(this, videoView, mode);
 private void showEffects() {
 Fx.browse(this, new EffectsBrowser(this, fx -> {
 if (videoUri == null) { message("Selecione um clipe primeiro."); return; }
-Adjustments.of(videoUri.toString()).motion = fx.name();
-refreshEffect();
-Fx.controls(this, videoView.adjustments);
+Fx.add(this, FxLayer.MOTION + fx.name());
 }, preset -> {
 if (preset == null && videoUri != null) {
-Adjustments.of(videoUri.toString()).motion = null;
-videoView.adjustments.dist = -1;
+videoView.adjustments.fx.clear();
 }
 if (preset == null) clearEffect();
 else applyEffect(preset);
