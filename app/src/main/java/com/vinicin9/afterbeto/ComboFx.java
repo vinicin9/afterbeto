@@ -52,6 +52,8 @@ final class ComboFx {
 
     /** Código do efeito pelo nome, ou null se não for uma combinação. */
     static String source(String name) {
+        String famous = MoreFx.source(name);
+        if (famous != null) return famous;
         for (int i = 0; i < 1000; i++)
             if (name(i).equals(name))
                 return "uniform shader content; uniform float2 res; uniform float t; uniform float s; uniform float seed;"
