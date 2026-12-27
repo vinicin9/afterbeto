@@ -25,49 +25,26 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Locale;
 
-public class EditorActivity extends Activity {
-    private static final int REQUEST_VIDEO = 1001;
+public class EditorActivity extends EditorBase {
     private static final String KEY_URI = "video_uri";
+
     private static final String KEY_POSITION = "video_position";
+
     private static final String KEY_WIDTH = "project_width";
+
     private static final String KEY_HEIGHT = "project_height";
+
     private static final String KEY_EFFECT = "effect_name";
 
     private FrameLayout previewFrame, previewStage;
-    private BetoVideoView videoView;
-    private View effectOverlay;
-    private TextView placeholder, formatLabel, timeLabel, clipLabel, playButton;
-    private TimelineView timelineSeekBar;
-    private LinearLayout editorToolsPanel, mediaPanel;
-    private TransformPanel transformPanel;
-    private final ArrayList<String> layers = new ArrayList<>();
-    private final ArrayList<Integer> durations = new ArrayList<>();
-    private int currentLayer = 0;
-    private MediaPlayer player;
-    private boolean muted = false;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private int projectWidth = 1920;
-    private int projectHeight = 1080;
-    private int videoDuration = 0;
-    private int savedPosition = 0;
-    private Uri videoUri;
-    private String selectedEffectName;
-    private boolean videoLoaded = false;
-    private boolean userSeeking = false;
-    private boolean announceImport = false;
 
-    private final Runnable timelineUpdater = new Runnable() {
-        @Override
-        public void run() {
-            if (!videoLoaded) return;
-            if (!userSeeking && videoView.isPlaying()) {
-                int position = videoView.getCurrentPosition();
-                timelineSeekBar.setProgress(position);
-                updateTimeLabel(position);
-            }
-            handler.postDelayed(this, 200);
-        }
-    };
+    private TextView formatLabel;
+
+    private LinearLayout editorToolsPanel, mediaPanel;
+
+    private int projectWidth = 1920;
+
+    private int projectHeight = 1080;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -363,13 +340,6 @@ public class EditorActivity extends Activity {
         message(muted ? "Som desligado." : "Som ligado.");
     }
 
-    private void applyVolume() {
-        if (videoLoaded && player != null) {
-            float volume = muted ? 0f : 1f;
-            player.setVolume(volume, volume);
-        }
-    }
-
     private void cut(int mode) {
         trimAt(videoView.getCurrentPosition(), mode);
     }
@@ -442,7 +412,7 @@ public class EditorActivity extends Activity {
         return projectWidth + " × " + projectHeight;
     }
 
-    private void updateCanvasSize() {
+    protected void updateCanvasSize() {
         int maxWidth = previewStage.getWidth();
         int maxHeight = previewStage.getHeight();
         if (maxWidth <= 0 || maxHeight <= 0) return;
@@ -456,67 +426,4 @@ public class EditorActivity extends Activity {
         previewFrame.setLayoutParams(
                 new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
     }
-
-    private void openVideoPicker() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType("video/*");
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION |
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try {
-            startActivityForResult(intent, REQUEST_VIDEO);
-        } catch (ActivityNotFoundException e) {
-            message("Nenhum seletor de arquivos disponível.");
-        }
-    }
-
-    @Override
-    protected void onActivityResult(
-            int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_VIDEO
-                || resultCode != RESULT_OK
-                || data == null
-                || data.getData() == null) {
-            return;
-        }
-
-        Uri uri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-        }
-
-        Uri clip = Uri.parse(uri.toString() + "#" + System.nanoTime());
-        layers.add(clip.toString());
-        durations.add(0);
-        currentLayer = layers.size() - 1;
-        timelineSeekBar.setLayers(layers, durations, currentLayer);
-        loadVideo(clip, 0, true);
-    }
-
-    private void loadVideo(Uri uri, int startPosition, boolean announce) {
-        resetPlayer();
-        videoUri = uri;
-        transformPanel.setClip(uri.toString());
-        savedPosition = startPosition;
-        announceImport = announce;
-        clipLabel.setText("Carregando vídeo...");
-        placeholder.setVisibility(View.GONE);
-        videoView.setVisibility(View.VISIBLE);
-        videoView.setOnPreparedListener(mp -> {
-            player = mp;
-            videoLoaded = true;
-            applyVolume();
-            Icons.set(playButton, "▶");
-            videoDuration = Math.max(0, videoView.getDuration());
-            if (currentLayer < durations.size()) {
-                durations.set(currentLayer, videoDuration);
-                timelineSeekBar.setLayers(layers, durations, currentLayer);
-            }
-            timelineSeekBar.setMax(Math.max(1, videoDuration));
-            timelineSeekBar.setProgress(savedPosition);
-            updateTimeLabel(savedPosition);
-    
+}
