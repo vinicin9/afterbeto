@@ -369,7 +369,13 @@ seekGlobal(position);
 }
 @Override
 public void onTrim(int layer, int time, int mode) {
-trimAt(time, mode);
+pauseVideo();
+int length = durations.get(layer);
+if (mode == 0 && time > 0) time = Math.max(200, Math.min(time, length - 200));
+if (mode == 2 && time < length) time = Math.max(200, Math.min(time, length - 200));
+Clips.cut(layers, durations, layer, time, mode);
+showPanel(editorToolsPanel);
+selectLayer(layer);
 }
 @Override
 public void onSelect(int layer) {
