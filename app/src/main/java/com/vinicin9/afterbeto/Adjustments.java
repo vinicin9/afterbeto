@@ -23,6 +23,8 @@ public class Adjustments {
     private int lastFill;
     private float[] lastColor;
     public String motion;
+    public int dist = -1;
+    public float force = 1, rate = 1, seed = 0, volume = 1;
 
     public static Adjustments of(String uri) {
         Adjustments found = ALL.get(uri);
