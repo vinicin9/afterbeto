@@ -69,6 +69,48 @@ abstract class EditorBase extends Activity {
 
     protected boolean announceImport = false;
 
+    private boolean autoPlay;
+
+    protected int start(int i) { return Math.max(0, Adjustments.of(layers.get(i)).offset); }
+
+    protected int total() {
+        int end = 0;
+        for (int i = 0; i < layers.size(); i++) end = Math.max(end, start(i) + durations.get(i));
+        return end;
+    }
+
+    private void open(int i, int local, boolean play) {
+        currentLayer = i;
+        timelineSeekBar.setLayers(layers, durations, i);
+        loadVideo(Uri.parse(layers.get(i)), local, false);
+        autoPlay = play;
+    }
+
+    private void playNext() {
+        int next = -1;
+        for (int i = 0; i < layers.size(); i++)
+            if (start(i) > start(currentLayer) && (next < 0 || start(i) < start(next))) next = i;
+        if (next >= 0) { open(next, 0, true); return; }
+        int first = 0;
+        for (int i = 1; i < layers.size(); i++) if (start(i) < start(first)) first = i;
+        open(first, 0, false);
+    }
+
+    protected void seekGlobal(int time) {
+        if (layers.isEmpty()) return;
+        pauseVideo();
+        int best = currentLayer, gap = Integer.MAX_VALUE;
+        for (int i = 0; i < layers.size(); i++) {
+            int d = Math.max(0, Math.max(start(i) - time, time - start(i) - durations.get(i) + 1));
+            if (d < gap) { gap = d; best = i; }
+        }
+        int local = Math.max(0, Math.min(durations.get(best), time - start(best)));
+        if (best != currentLayer || videoUri == null) open(best, local, false);
+        else seekTo(local);
+        timelineSeekBar.setProgress(local);
+        updateTimeLabel(local);
+    }
+
     protected final Runnable timelineUpdater = new Runnable() {
         @Override
         public void run() {
@@ -131,6 +173,7 @@ abstract class EditorBase extends Activity {
 
     protected void loadVideo(Uri uri, int startPosition, boolean announce) {
         resetPlayer();
+        autoPlay = false;
         videoUri = uri;
         transformPanel.setClip(uri.toString());
         savedPosition = startPosition;
@@ -154,18 +197,18 @@ abstract class EditorBase extends Activity {
             videoView.seekTo(Math.max(1, savedPosition));
             clipLabel.setText("VÍDEO • " + formatTime(videoDuration));
             updateCanvasSize();
+            if (autoPlay) {
+                autoPlay = false;
+                playVideo();
+            }
             if (announceImport) {
                 announceImport = false;
                 message("Vídeo importado com sucesso.");
             }
         });
         videoView.setOnCompletionListener(mp -> {
-            Icons.set(playButton, "▶");
-            handler.removeCallbacks(timelineUpdater);
-            savedPosition = 0;
-            videoView.seekTo(1);
-            timelineSeekBar.setProgress(0);
-            updateTimeLabel(0);
+            pauseVideo();
+            playNext();
         });
         videoView.setOnErrorListener((mp, what, extra) -> {
             resetPlayer();
@@ -240,6 +283,7 @@ abstract class EditorBase extends Activity {
     }
 
     protected void refreshEffect() {
+        transformPanel.motion = videoUri == null ? null : Adjustments.of(videoUri.toString()).motion;
         selectedEffectName = videoUri == null ? null : clipEffects.get(videoUri.toString());
         int result = Color.TRANSPARENT;
         for (Effects.Preset preset : Effects.getAll()) {
@@ -255,7 +299,7 @@ abstract class EditorBase extends Activity {
 
     protected void updateTimeLabel(int position) {
         timeLabel.setText(
-                formatTime(position) + " / " + formatTime(videoDuration));
+                formatTime(layers.isEmpty() ? 0 : start(currentLayer) + position) + " / " + formatTime(total()));
     }
 
     protected String formatTime(int milliseconds) {
