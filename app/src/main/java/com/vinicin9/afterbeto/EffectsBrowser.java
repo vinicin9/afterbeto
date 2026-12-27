@@ -186,6 +186,17 @@ public class EffectsBrowser {
             tiles.add(card);
         }
 
+        if (category.equals("Todos") && query.isEmpty()) {
+            TextView combos = text("✚ 1000\ncombinações", 14);
+            combos.setGravity(Gravity.CENTER);
+            combos.setBackgroundColor(Color.rgb(60, 40, 110));
+            combos.setOnClickListener(v -> {
+                dialog.dismiss();
+                ComboFx.pick((EditorBase) activity, extra);
+            });
+            tiles.add(0, combos);
+        }
+
         grid.removeAllViews();
         LinearLayout row = null;
         int size = (activity.getResources().getDisplayMetrics().widthPixels - dp(18)) / 3;
