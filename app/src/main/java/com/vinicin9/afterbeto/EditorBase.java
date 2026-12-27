@@ -79,6 +79,13 @@ abstract class EditorBase extends Activity {
         return end;
     }
 
+    /** Ponto da camada i que corresponde ao instante atual da linha do tempo. */
+    int localFor(int i) {
+        if (currentLayer >= layers.size() || durations.get(i) <= 0) return 0;
+        int here = videoView.ready() ? videoView.getCurrentPosition() : savedPosition;
+        return Math.max(0, Math.min(durations.get(i) - 1, start(currentLayer) + here - start(i)));
+    }
+
     void open(int i, int local, boolean play) {
         currentLayer = i;
         timelineSeekBar.setLayers(layers, durations, i);
@@ -126,7 +133,9 @@ abstract class EditorBase extends Activity {
 
     protected void applyVolume() {
         if (videoLoaded && player != null) {
-            float volume = videoView.adjustments.volume;
+            boolean hidden = videoView.adjustments.off;
+            videoView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+            float volume = hidden ? 0 : videoView.adjustments.volume;
             player.setVolume(volume, volume);
         }
     }
@@ -164,6 +173,7 @@ abstract class EditorBase extends Activity {
         }
 
         Uri clip = Uri.parse(uri.toString() + "#" + System.nanoTime());
+        Adjustments.of(clip.toString()).offset = 0;
         layers.add(clip.toString());
         durations.add(0);
         currentLayer = layers.size() - 1;
