@@ -29,6 +29,7 @@ public class EffectsBrowser {
     DistPicker distortion;
     public interface MotionPicker { void pick(MotionPreset fx); }
     private final MotionPicker motion;
+    java.util.function.Consumer<String> extra;
     private final android.graphics.Bitmap gojo;
     private final Dialog dialog;
     private final LinearLayout grid;
@@ -47,9 +48,14 @@ public class EffectsBrowser {
         Set<String> found = new LinkedHashSet<>();
         found.add("Todos");
         int count = MotionPreset.values().length + Fx.NAMES.length;
-        for (MotionPreset p : MotionPreset.values()) found.add(p.category);
+        found.add("Presets");
         found.add("Distorção");
         found.add("Estilizar");
+        for (AeEffects.Effect e : AeEffects.ALL)
+            if (!java.util.Arrays.asList(Fx.NAMES).contains(e.name)) {
+                found.add("AE: " + e.category);
+                count++;
+            }
         categories.addAll(found);
 
         LinearLayout root = new LinearLayout(activity);
@@ -119,7 +125,7 @@ public class EffectsBrowser {
         List<View> tiles = new ArrayList<>();
         tiles.add(tile("Sem efeito", Color.DKGRAY, null));
         for (MotionPreset p : MotionPreset.values()) {
-            if (!(category.equals("Todos") || category.equals(p.category))
+            if (!category.equals("Presets")
                     || !p.label.toLowerCase().contains(query)) continue;
             android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
             PresetPreviewView preview = new PresetPreviewView(activity);
@@ -156,6 +162,30 @@ public class EffectsBrowser {
             });
             tiles.add(card);
         }
+        for (AeEffects.Effect e : AeEffects.ALL) {
+            if (java.util.Arrays.asList(Fx.NAMES).contains(e.name)
+                    || !(category.equals("AE: " + e.category) || (!query.isEmpty() && category.equals("Todos")))
+                    || !e.name.toLowerCase().contains(query)) continue;
+            android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
+            android.widget.ImageView image = new android.widget.ImageView(activity);
+            image.setImageBitmap(gojo);
+            image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                image.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                    if (r > l && b > t) v.setRenderEffect(Fx.ae(e, r - l, b - t, 0.4f, 1f, 2));
+                });
+            card.addView(image);
+            TextView name = text(e.name, 12);
+            name.setShadowLayer(6, 0, 1, Color.BLACK);
+            name.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            card.addView(name);
+            card.setOnClickListener(v -> {
+                dialog.dismiss();
+                extra.accept(e.name);
+            });
+            tiles.add(card);
+        }
+
         grid.removeAllViews();
         LinearLayout row = null;
         int size = (activity.getResources().getDisplayMetrics().widthPixels - dp(18)) / 3;
