@@ -20,7 +20,7 @@ import android.widget.TextView;
 /** Painel de efeito: réguas, keyframes e curva. */
 final class FxPanel {
     private static final String[] NAMES = {"Magnitude", "Frequência", "Evolução"};
-    private static final float[] MAX = {2, 3, 100};
+    private static final float[] MAX = {10, 10, 10};
     private static final int GOLD = 0xFFF5C542;
 
     private final EditorBase editor;
@@ -32,7 +32,10 @@ final class FxPanel {
     private boolean graph;
     private TextView keyButton;
 
-    FxPanel(EditorBase editor, Adjustments a) {
+    private final FxLayer fl;
+
+    FxPanel(EditorBase editor, Adjustments a, FxLayer fl) {
+        this.fl = fl;
         this.editor = editor;
         this.a = a;
         dialog = new Dialog(editor);
@@ -46,14 +49,10 @@ final class FxPanel {
         root.addView(side, new LinearLayout.LayoutParams(dp(48), -1));
         LinearLayout main = column();
         LinearLayout header = row();
-        MotionPreset motion = MotionPreset.find(a.motion);
-        String title = motion != null ? motion.label : a.dist >= 0 ? Fx.NAMES[a.dist] : "Efeito";
-        if (motion != null && a.dist >= 0) title += " + " + Fx.NAMES[a.dist];
+        String title = fl.label();
         header.addView(button("▼  " + title, null), new LinearLayout.LayoutParams(0, -1, 1));
         TextView trash = button("🗑", v -> {
-            a.motion = null;
-            a.dist = -1;
-            a.fxKeys.clear();
+            a.fx.remove(fl);
             editor.refreshEffect();
             dialog.dismiss();
         });
@@ -89,43 +88,42 @@ final class FxPanel {
     private int now() { return editor.videoView.getCurrentPosition(); }
 
     private Integer keyHere() {
-        Integer x = a.fxKeys.floorKey(now() + 80);
+        Integer x = fl.keys.floorKey(now() + 80);
         return x != null && x >= now() - 80 ? x : null;
     }
 
     private void toggleKey() {
         Integer here = keyHere();
         if (here != null) {
-            float[] v = a.fxKeys.remove(here);
-            if (a.fxKeys.isEmpty()) { a.force = v[0]; a.rate = v[1]; a.seed = v[2]; }
+            float[] v = fl.keys.remove(here);
+            if (fl.keys.isEmpty()) { fl.force = v[0]; fl.rate = v[1]; fl.seed = v[2]; }
         } else {
-            a.fxKeys.put(now(), Fx.params(a, now()));
+            fl.keys.put(now(), Fx.params(fl, now()));
         }
         editor.timelineSeekBar.invalidate();
         refresh();
     }
 
     private void set(int i, float value) {
-        value = Math.max(0, Math.min(MAX[i], value));
-        if (a.fxKeys.isEmpty()) {
-            if (i == 0) a.force = value; else if (i == 1) a.rate = value; else a.seed = value;
+        value = Math.max(-MAX[i], Math.min(MAX[i], value));
+        if (fl.keys.isEmpty()) {
+            if (i == 0) fl.force = value; else if (i == 1) fl.rate = value; else fl.seed = value;
         } else {
-            float[] v = Fx.params(a, now());
+            float[] v = Fx.params(fl, now());
             v[i] = value;
             Integer here = keyHere();
-            a.fxKeys.put(here != null ? here : now(), v);
+            fl.keys.put(here != null ? here : now(), v);
             editor.timelineSeekBar.invalidate();
         }
         refresh();
     }
 
     private void refresh() {
-        float[] v = Fx.params(a, now());
+        float[] v = Fx.params(fl, now());
         keyButton.setText(keyHere() != null ? "◆−" : "◇+");
         for (int i = 0; i < 3; i++) {
             if (values[i] == null) continue;
-            values[i].setText(i == 0 ? String.valueOf(Math.round(v[0] * 50))
-                    : String.format(java.util.Locale.getDefault(), i == 1 ? "%.2fx" : "%.2f", v[i]));
+            values[i].setText(Math.round(v[i] * 100) + "%");
             rulers[i].invalidate();
         }
     }
@@ -138,17 +136,17 @@ final class FxPanel {
                 @Override
                 public boolean onTouchEvent(MotionEvent e) {
                     boolean used = super.onTouchEvent(e);
-                    System.arraycopy(points(), 0, a.fxCurve, 0, 4);
+                    System.arraycopy(points(), 0, fl.curve, 0, 4);
                     return used;
                 }
             };
-            System.arraycopy(a.fxCurve, 0, curve.points(), 0, 4);
+            System.arraycopy(fl.curve, 0, curve.points(), 0, 4);
             LinearLayout presets = row();
             for (int i = 0; i < CurveView.NAMES.length; i++) {
                 final int index = i;
                 presets.addView(button(CurveView.NAMES[i], v -> {
                     curve.setPreset(index);
-                    System.arraycopy(curve.points(), 0, a.fxCurve, 0, 4);
+                    System.arraycopy(curve.points(), 0, fl.curve, 0, 4);
                 }), new LinearLayout.LayoutParams(0, -1, 1));
             }
             body.addView(presets, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -174,8 +172,8 @@ final class FxPanel {
         View view = new View(editor) {
             @Override
             protected void onDraw(Canvas c) {
-                float step = dp(6), width = MAX[index] / getWidth();
-                float shift = (Fx.params(a, now())[index] / width) % step;
+                float step = dp(6), width = 2 * MAX[index] / getWidth();
+                float shift = (Fx.params(fl, now())[index] / width) % step;
                 paint.setColor(0x66FFFFFF);
                 for (float x = step - shift; x < getWidth(); x += step)
                     c.drawRect(x, getHeight() * .2f, x + 2, getHeight() * .8f, paint);
@@ -185,7 +183,7 @@ final class FxPanel {
         };
         view.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_MOVE)
-                set(index, Fx.params(a, now())[index] + (last[0] - e.getX()) * MAX[index] / v.getWidth());
+                set(index, Fx.params(fl, now())[index] + (last[0] - e.getX()) * MAX[index] / v.getWidth());
             last[0] = e.getX();
             return true;
         });
@@ -194,12 +192,13 @@ final class FxPanel {
 
     private void type(int index) {
         EditText input = new EditText(editor);
-        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         new AlertDialog.Builder(editor).setTitle(NAMES[index]).setView(input)
                 .setPositiveButton("OK", (d, w) -> {
                     try {
                         float n = Float.parseFloat(input.getText().toString().replace(',', '.'));
-                        set(index, index == 0 ? n / 50 : n);
+                        set(index, n / 100);
                     } catch (NumberFormatException e) {
                         editor.message("Digite um número.");
                     }
