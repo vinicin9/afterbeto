@@ -41,6 +41,7 @@ private boolean canSave = true;
 @Override
 protected void onCreate(Bundle state) {
 super.onCreate(state);
+AdjustLayers.LIST.clear();
 projectWidth = getIntent().getIntExtra("width", 1920);
 projectHeight = getIntent().getIntExtra("height", 1080);
 if (state != null) {
@@ -110,6 +111,7 @@ Fx.migrate(a);
 private void restoreProject(JSONObject data) {
 try {
 JSONArray list = data.getJSONArray("layers");
+AdjustLayers.load(data.optJSONArray("adjust"));
 for (int i = 0; i < list.length(); i++) {
 JSONObject item = list.getJSONObject(i);
 String uri = item.getString("uri");
@@ -147,6 +149,7 @@ JSONObject data = new JSONObject();
 data.put("width", projectWidth);
 data.put("height", projectHeight);
 data.put("layers", list);
+data.put("adjust", AdjustLayers.save());
 return data;
 }
 private void saveProject() {
@@ -183,6 +186,7 @@ return;
 try {
 JSONObject data = new JSONObject(state);
 JSONArray list = data.getJSONArray("layers");
+AdjustLayers.load(data.optJSONArray("adjust"));
 ArrayList<String> before = new ArrayList<>(layers);
 String open = videoUri == null ? null : videoUri.toString();
 for (String uri : before) {
@@ -337,7 +341,7 @@ root.addView(middle, new LinearLayout.LayoutParams(-1, height));
 } else {
 root.addView(middle, cell(-1, 0, 1));
 }
-LinearLayout transport = box(false, Color.BLACK);
+LinearLayout transport = box(false, EditorSettings.color(this, EditorSettings.BG));
 playButton = tool("▶", v -> {
 if (videoLoaded && videoView.isPlaying()) pauseVideo();
 else playVideo();
@@ -369,9 +373,13 @@ ui.edit().putInt("timeline", high).apply();
 }
 return true;
 });
+area.setBackgroundColor(EditorSettings.color(this, EditorSettings.BG));
+grip.setBackgroundColor(EditorSettings.color(this, EditorSettings.BG));
+getWindow().setStatusBarColor(EditorSettings.color(this, EditorSettings.BG));
+getWindow().setNavigationBarColor(EditorSettings.color(this, EditorSettings.BG));
 root.addView(grip, cell(-1, 24, 0));
 root.addView(transport, cell(-1, 52, 0));
-LinearLayout timeline = box(true, Color.BLACK);
+LinearLayout timeline = box(true, EditorSettings.color(this, EditorSettings.BG));
 timeLabel = label("00:00 / 00:00", 11);
 timeline.addView(timeLabel);
 timelineSeekBar = new TimelineView(this, new TimelineView.Listener() {
@@ -400,7 +408,7 @@ timeline.addView(clipLabel, cell(-1, 30, 0));
 clipLabel.setVisibility(View.GONE);
 area.addView(timeline);
 root.addView(area, new LinearLayout.LayoutParams(-1, ui.getInt("timeline", dp(200))));
-editorToolsPanel = box(true, EditorSettings.color(this, EditorSettings.PANEL));
+editorToolsPanel = box(true, EditorSettings.color(this, EditorSettings.BG));
 editorToolsPanel.setPadding(dp(5), dp(5), dp(5), dp(5));
 LinearLayout panel = editorToolsPanel;
 addRow(panel,
@@ -586,6 +594,4 @@ height = maxHeight;
 width = Math.round(height * ratio);
 }
 previewFrame.setLayoutParams(
-new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
-}
-}
+new FrameLayout.LayoutPa
