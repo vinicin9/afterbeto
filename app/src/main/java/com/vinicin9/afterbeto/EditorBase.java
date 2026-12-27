@@ -172,7 +172,10 @@ abstract class EditorBase extends Activity {
     }
 
     protected void loadVideo(Uri uri, int startPosition, boolean announce) {
-        resetPlayer();
+        handler.removeCallbacks(timelineUpdater);
+        player = null;
+        videoLoaded = false;
+        userSeeking = false;
         autoPlay = false;
         videoUri = uri;
         transformPanel.setClip(uri.toString());
@@ -195,6 +198,10 @@ abstract class EditorBase extends Activity {
             timelineSeekBar.setProgress(savedPosition);
             updateTimeLabel(savedPosition);
             videoView.seekTo(Math.max(1, savedPosition));
+            int next = -1;
+            for (int i = 0; i < layers.size(); i++)
+                if (start(i) > start(currentLayer) && (next < 0 || start(i) < start(next))) next = i;
+            if (next >= 0) videoView.preload(Uri.parse(layers.get(next)));
             clipLabel.setText("VÍDEO • " + formatTime(videoDuration));
             updateCanvasSize();
             if (autoPlay) {
