@@ -126,7 +126,7 @@ abstract class EditorBase extends Activity {
 
     protected void applyVolume() {
         if (videoLoaded && player != null) {
-            float volume = muted ? 0f : 1f;
+            float volume = videoView.adjustments.volume;
             player.setVolume(volume, volume);
         }
     }
