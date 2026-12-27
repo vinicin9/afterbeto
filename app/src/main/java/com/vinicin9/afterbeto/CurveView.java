@@ -50,7 +50,7 @@ public class CurveView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawColor(0xFF17181F);
+        canvas.drawColor(0xFF101014);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1);
         paint.setColor(0xFF34363F);
@@ -62,16 +62,24 @@ public class CurveView extends View {
         paint.setColor(0xFF9A9CA8);
         canvas.drawLine(px(0), py(0), px(c[0]), py(c[1]), paint);
         canvas.drawLine(px(1), py(1), px(c[2]), py(c[3]), paint);
+        path.reset();
+        path.moveTo(px(0), py(0));
+        path.cubicTo(px(c[0]), py(c[1]), px(c[2]), py(c[3]), px(1), py(1));
+        path.lineTo(px(1), py(0));
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x2229D3FF);
+        canvas.drawPath(path, paint);
+        paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(7);
-        paint.setColor(0xFFF5C542);
+        paint.setColor(0xFF29D3FF);
         path.reset();
         path.moveTo(px(0), py(0));
         path.cubicTo(px(c[0]), py(c[1]), px(c[2]), py(c[3]), px(1), py(1));
         canvas.drawPath(path, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.WHITE);
-        canvas.drawCircle(px(c[0]), py(c[1]), 18, paint);
-        canvas.drawCircle(px(c[2]), py(c[3]), 18, paint);
+        canvas.drawCircle(px(c[0]), py(c[1]), 26, paint);
+        canvas.drawCircle(px(c[2]), py(c[3]), 26, paint);
         paint.setTextSize(28);
         canvas.drawText(String.format(java.util.Locale.US, "%.2f, %.2f, %.2f, %.2f",
                 c[0], c[1], c[2], c[3]), 16, getHeight() - 10, paint);
