@@ -313,7 +313,7 @@ final class Fx {
                 keys.put(String.valueOf(e.getKey()), ProjectSession.array(e.getValue()));
             list.put(new JSONObject().put("type", f.type).put("p", ProjectSession.array(f.p)).put("keys", keys).put("curve", ProjectSession.array(f.curve)));
         }
-        o.put("fx", list);
+        o.put("fx", list).put("off", a.off).put("vol", a.volume);
     }
 
     static void load(JSONObject o, Adjustments a) {
@@ -323,6 +323,8 @@ final class Fx {
         a.seed = (float) o.optDouble("seed", 0);
         a.volume = (float) o.optDouble("volume", 1);
         a.locked = o.optBoolean("locked");
+        a.off = o.optBoolean("off");
+        a.volume = (float) o.optDouble("vol", a.volume);
         a.fx.clear();
         org.json.JSONArray list = o.optJSONArray("fx");
         for (int n = 0; list != null && n < list.length(); n++) {
