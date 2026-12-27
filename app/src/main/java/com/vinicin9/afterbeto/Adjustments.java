@@ -25,6 +25,7 @@ public class Adjustments {
     public String motion;
     String name;
     boolean off;
+    int row;
     final java.util.List<FxLayer> fx = new java.util.ArrayList<>();
     public final TreeMap<Integer, float[]> fxKeys = new TreeMap<>();
     public final float[] fxCurve = {0.42f, 0f, 0.58f, 1f};
