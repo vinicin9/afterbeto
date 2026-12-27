@@ -25,6 +25,8 @@ public class EffectsBrowser {
 
     private final Activity activity;
     private final Picker picker;
+    interface DistPicker { void pick(int i); }
+    DistPicker distortion;
     public interface MotionPicker { void pick(MotionPreset fx); }
     private final MotionPicker motion;
     private final android.graphics.Bitmap gojo;
@@ -50,6 +52,7 @@ public class EffectsBrowser {
             found.add(String.valueOf(preset.category));
             count++;
         }
+        found.add("Distorção");
         categories.addAll(found);
 
         LinearLayout root = new LinearLayout(activity);
@@ -136,6 +139,26 @@ public class EffectsBrowser {
             });
             tiles.add(card);
         }
+        for (int i = 0; i < Fx.NAMES.length; i++) {
+            if (!(category.equals("Todos") || category.equals("Distorção"))
+                    || !Fx.NAMES[i].toLowerCase().contains(query)) continue;
+            final int index = i;
+            android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
+            android.widget.ImageView image = new android.widget.ImageView(activity);
+            image.setImageBitmap(gojo);
+            image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            card.addView(image);
+            Fx.thumb(image, i);
+            TextView name = text(Fx.NAMES[i], 12);
+            name.setShadowLayer(6, 0, 1, Color.BLACK);
+            name.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            card.addView(name);
+            card.setOnClickListener(v -> {
+                dialog.dismiss();
+                distortion.pick(index);
+            });
+            tiles.add(card);
+        }
         for (Effects.Preset preset : Effects.getAll()) {
             boolean inCategory = category.equals("Todos")
                     || category.equals(String.valueOf(preset.category));
@@ -145,18 +168,17 @@ public class EffectsBrowser {
         }
 
         grid.removeAllViews();
-        for (int i = 0; i < tiles.size(); i += 2) {
-            LinearLayout row = new LinearLayout(activity);
-            row.addView(tiles.get(i), cell());
-            row.addView(i + 1 < tiles.size() ? tiles.get(i + 1) : new View(activity), cell());
-            grid.addView(row);
+        LinearLayout row = null;
+        int size = (activity.getResources().getDisplayMetrics().widthPixels - dp(18)) / 3;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (i % 3 == 0) {
+                row = new LinearLayout(activity);
+                grid.addView(row);
+            }
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(tiles.get(i), params);
         }
-    }
-
-    private LinearLayout.LayoutParams cell() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(132), 1);
-        params.setMargins(dp(3), dp(3), dp(3), dp(3));
-        return params;
     }
 
     private TextView tile(String name, int color, Effects.Preset preset) {
