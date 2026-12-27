@@ -116,6 +116,14 @@ public class EditorActivity extends EditorBase {
 		}
 	}
 
+	private void restoreClip(String uri, JSONObject item) {
+		Adjustments a = Adjustments.of(uri);
+		a.in = item.optInt("in", a.in);
+		a.out = item.optInt("out", a.out);
+		a.offset = item.optInt("offset", a.offset);
+		a.motion = item.has("motion") ? item.optString("motion") : null;
+	}
+
 	private void restoreProject(JSONObject data) {
 		try {
 			JSONArray list = data.getJSONArray("layers");
@@ -124,6 +132,7 @@ public class EditorActivity extends EditorBase {
 				String uri = item.getString("uri");
 				layers.add(uri);
 				durations.add(item.getInt("duration"));
+				restoreClip(uri, item);
 				if (item.has("effect")) clipEffects.put(uri, item.getString("effect"));
 				if (item.has("transform")) {
 					TransformPanel.load(uri, item.getJSONObject("transform"));
@@ -147,6 +156,8 @@ public class EditorActivity extends EditorBase {
 			item.put("duration", durations.get(i));
 			item.putOpt("effect", clipEffects.get(uri));
 			item.putOpt("transform", TransformPanel.save(uri));
+			Adjustments a = Adjustments.of(uri);
+			item.put("in", a.in).put("out", a.out).put("offset", a.offset).putOpt("motion", a.motion);
 			list.put(item);
 		}
 		JSONObject data = new JSONObject();
@@ -208,6 +219,7 @@ public class EditorActivity extends EditorBase {
 				String uri = item.getString("uri");
 				layers.add(uri);
 				durations.add(item.getInt("duration"));
+				restoreClip(uri, item);
 				if (item.has("effect")) clipEffects.put(uri, item.getString("effect"));
 				if (item.has("transform")) TransformPanel.load(uri, item.getJSONObject("transform"));
 			}
@@ -364,14 +376,16 @@ public class EditorActivity extends EditorBase {
 			if (videoLoaded && videoView.isPlaying()) pauseVideo();
 			else playVideo();
 		});
-		TextView first = tool("|‹", v -> jump(0));
-		TextView last = tool("›|", v -> jump(videoDuration));
+		TextView first = tool("|‹", v -> seekGlobal(0));
+		TextView last = tool("›|", v -> seekGlobal(total()));
 		for (TextView t : new TextView[]{tool("↶", v -> step(false)), tool("↷", v -> step(true)), first, playButton,
 				last, tool("⛶", v -> showFormatDialog())}) {
 			t.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
-			transport.addView(t, cell(0, -1, 1));
+			t.setTextSize(13);
+			transport.addView(t, cell(40, 34, 0));
 		}
-		root.addView(transport, cell(-1, 44, 0));
+		transport.setGravity(Gravity.CENTER);
+		root.addView(transport, cell(-1, 40, 0));
 
 		LinearLayout timeline = box(true, Color.BLACK);
 		timeLabel = label("00:00 / 00:00", 11);
@@ -379,11 +393,7 @@ public class EditorActivity extends EditorBase {
 		timelineSeekBar = new TimelineView(this, new TimelineView.Listener() {
 			@Override
 			public void onSeek(int position) {
-				if (videoLoaded) {
-					pauseVideo();
-					seekTo(position);
-					updateTimeLabel(position);
-				}
+				seekGlobal(position);
 			}
 
 			@Override
@@ -430,7 +440,7 @@ public class EditorActivity extends EditorBase {
 		Icons.apply(root);
 		libraryButton.setTextSize(10);
 		libraryButton.setPadding(0, dp(14), 0, 0);
-		libraryButton.setCompoundDrawables(null, EditorSettings.pin(dp(22)), null, null);
+		libraryButton.setCompoundDrawables(null, pinterest(), null, null);
 		transformPanel = new TransformPanel(this, videoView,
 				() -> showPanel(editorToolsPanel),
 				() -> videoView.isPlaying() ? videoView.getCurrentPosition() : savedPosition,
@@ -447,6 +457,13 @@ public class EditorActivity extends EditorBase {
 		} else {
 			setContentView(root);
 		}
+	}
+
+	private android.graphics.drawable.Drawable pinterest() {
+		android.graphics.drawable.Drawable d = getDrawable(R.drawable.ic_pinterest).mutate();
+		d.setTint(libraryButton.getCurrentTextColor());
+		d.setBounds(0, 0, dp(24), dp(24));
+		return d;
 	}
 
 	private void showPanel(View panel) {
@@ -556,7 +573,12 @@ public class EditorActivity extends EditorBase {
 	}
 
 	private void showEffects() {
-		new EffectsBrowser(this, preset -> {
+		new EffectsBrowser(this, fx -> {
+			if (videoUri == null) { message("Selecione um clipe primeiro."); return; }
+			Adjustments.of(videoUri.toString()).motion = fx.name();
+			refreshEffect();
+		}, preset -> {
+			if (preset == null && videoUri != null) Adjustments.of(videoUri.toString()).motion = null;
 			if (preset == null) clearEffect();
 			else applyEffect(preset);
 		}).show();
@@ -598,26 +620,4 @@ public class EditorActivity extends EditorBase {
 					updateCanvasSize();
 					message("Proporção atualizada.");
 				})
-				.setNegativeButton("Cancelar", null)
-				.show();
-	}
-
-	private String getFormatText() {
-		return projectWidth + " × " + projectHeight;
-	}
-
-	protected void updateCanvasSize() {
-		int maxWidth = previewStage.getWidth();
-		int maxHeight = previewStage.getHeight();
-		if (maxWidth <= 0 || maxHeight <= 0) return;
-		float ratio = projectWidth / (float) projectHeight;
-		int width = maxWidth;
-		int height = Math.round(width / ratio);
-		if (height > maxHeight) {
-			height = maxHeight;
-			width = Math.round(height * ratio);
-		}
-		previewFrame.setLayoutParams(
-				new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
-	}
-}
+				.se
