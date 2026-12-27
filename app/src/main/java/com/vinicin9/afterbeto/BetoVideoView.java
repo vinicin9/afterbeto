@@ -64,7 +64,12 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
         aheadReady = false;
     }
 
+    private int resume;
+
+    boolean ready() { return prepared; }
+
     public void setVideoURI(Uri value) {
+        resume = 0;
         uri = value;
         adjustments = Adjustments.of(value.toString());
         open();
@@ -91,6 +96,8 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
                 pending = true;
                 adjustments.source = mp.getDuration();
                 if (preparedListener != null) preparedListener.onPrepared(mp);
+                if (resume > 0) mp.seekTo(resume);
+                resume = 0;
             };
             player.setOnPreparedListener(done);
             player.setOnCompletionListener(completionListener);
@@ -186,6 +193,7 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
 
     @Override
     public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+        if (prepared) resume = player.getCurrentPosition();
         release();
         surface.release();
         surface = null;
