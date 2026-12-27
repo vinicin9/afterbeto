@@ -27,7 +27,8 @@ public class TimelineView extends View {
 
     private int time;
     private Adjustments adj;
-    private boolean resizing;
+    private boolean resizing, leftEdge;
+    private int adjEnd;
     private int adjStart;
     private float zoom = 1, pinch;
     private boolean pinched;
@@ -287,16 +288,19 @@ public class TimelineView extends View {
             float top = dp(26 + visual(a) * 56);
             float start = zero + a.offset * pixelsPerMs();
             float end = start + a.out * pixelsPerMs();
-            paint.setColor(a.off ? Color.rgb(70, 70, 85) : Color.rgb(110, 75, 190));
+            paint.setColor(a.off ? Color.rgb(70, 70, 85) : Color.rgb(125, 45, 75));
             canvas.drawRoundRect(start, top, end, top + dp(50), dp(5), dp(5), paint);
             paint.setColor(Color.WHITE);
             canvas.drawRect(end - dp(6), top + dp(12), end - dp(3), top + dp(38), paint);
             if (a == AdjustLayers.selected) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(dp(2));
+                paint.setColor(Color.rgb(0, 255, 136));
                 canvas.drawRoundRect(start, top, end, top + dp(50), dp(5), dp(5), paint);
                 paint.setStyle(Paint.Style.FILL);
             }
+            paint.setColor(Color.WHITE);
+            canvas.drawRect(start + dp(3), top + dp(12), start + dp(6), top + dp(38), paint);
             canvas.drawText(a.name, Math.max(start, 0) + dp(8), top + dp(20), paint);
             paint.setColor(Color.rgb(245, 197, 66));
             for (FxLayer f : a.fx) for (int key : f.keys.keySet())
@@ -348,7 +352,9 @@ public class TimelineView extends View {
                     downY = event.getY();
                     dragging = false;
                     resizing = right - downX < dp(28);
+                    leftEdge = !resizing && downX - left < dp(28);
                     adjStart = resizing ? a.out : a.offset;
+                    adjEnd = a.offset + a.out;
                     getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 }
@@ -363,6 +369,12 @@ public class TimelineView extends View {
                 dragging = true;
                 int value = adjStart + (int) (moved / pixelsPerMs());
                 if (resizing) adj.out = Math.max(200, value);
+                else if (leftEdge) {
+                    int start = Math.max(0, Math.min(adjEnd - 200, value));
+                    for (int i = 0; i < adj.fx.size(); i++) adj.fx.set(i, adj.fx.get(i).copy(start - adj.offset));
+                    adj.offset = start;
+                    adj.out = adjEnd - start;
+                }
                 else {
                     adj.offset = Math.max(0, value);
                     int wanted = rowAt(event.getY()), best = adj.row, gap = Integer.MAX_VALUE;
