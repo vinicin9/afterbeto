@@ -78,6 +78,7 @@ public class TimelineView extends View {
     }
 
     public void setProgress(int value) {
+        if (dragging) return;
         position = value;
         time = offset(selected) + value;
         invalidate();
@@ -104,11 +105,11 @@ public class TimelineView extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int rows = Math.max(3, durations.size());
+        int rows = Math.max(4, durations.size());
 
         setMeasuredDimension(
                 MeasureSpec.getSize(widthSpec),
-                (int) dp(24 + rows * 36)
+                (int) dp(40 + rows * 36)
         );
     }
 
@@ -295,12 +296,7 @@ public class TimelineView extends View {
 
                     time = Math.max(0, startPosition - delta);
 
-                    position = Math.max(
-                            0,
-                            Math.min(max, time - offset(selected))
-                    );
-
-                    listener.onSeek(position);
+                    listener.onSeek(time);
                 }
 
                 invalidate();
@@ -311,6 +307,7 @@ public class TimelineView extends View {
         } else if (action == MotionEvent.ACTION_UP) {
 
             if (dragging) {
+                dragging = false;
                 invalidate();
                 return true;
             }
