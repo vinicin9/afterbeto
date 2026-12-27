@@ -8,7 +8,7 @@ final class FxLayer {
     static final String MOTION = "m:", SHADER = "s:";
 
     final String type;
-    float force = 1, rate = 1, seed = 0;
+    float force = 0, rate = 0, seed = 0;
     final TreeMap<Integer, float[]> keys = new TreeMap<>();
     final float[] curve = {0.42f, 0f, 0.58f, 1f};
     /** RuntimeShader já compilado (Object para não exigir Android 13 na carga da classe). */
