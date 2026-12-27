@@ -32,7 +32,6 @@ final class MediaPanel {
     static View bar(EditorBase e, Runnable effects, Runnable format) {
         LinearLayout row = new LinearLayout(e);
         tab(e, row, 0, "Adicionar", () -> open(e));
-        tab(e, row, 1, "Biblioteca", e::openVideoPicker);
         tab(e, row, 2, "Efeitos", effects);
         tab(e, row, 3, "Ajuste", () -> AdjustLayers.create(e));
         tab(e, row, 4, "Camadas", () -> Layers.menu(e));
