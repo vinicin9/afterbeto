@@ -103,6 +103,7 @@ Adjustments a = Adjustments.of(uri);
 a.in = item.optInt("in", a.in);
 a.out = item.optInt("out", a.out);
 a.offset = item.optInt("offset", a.offset);
+Fx.load(item, a);
 a.motion = item.has("motion") ? item.optString("motion") : null;
 }
 private void restoreProject(JSONObject data) {
@@ -137,6 +138,7 @@ item.put("duration", durations.get(i));
 item.putOpt("effect", clipEffects.get(uri));
 item.putOpt("transform", TransformPanel.save(uri));
 Adjustments a = Adjustments.of(uri);
+Fx.save(item, a);
 item.put("in", a.in).put("out", a.out).put("offset", a.offset).putOpt("motion", a.motion);
 list.put(item);
 }
@@ -345,10 +347,12 @@ for (TextView t : new TextView[]{tool("↶", v -> step(false)), tool("↷", v ->
 last, tool("⛶", v -> showFormatDialog())}) {
 t.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
 t.setTextSize(13);
-transport.addView(t, cell(40, 34, 0));
+LinearLayout.LayoutParams p = cell(40, 34, 0);
+p.setMargins(dp(5), 0, dp(5), 0);
+transport.addView(t, p);
 }
 transport.setGravity(Gravity.CENTER);
-root.addView(transport, cell(-1, 40, 0));
+root.addView(transport, cell(-1, 52, 0));
 LinearLayout timeline = box(true, Color.BLACK);
 timeLabel = label("00:00 / 00:00", 11);
 timeline.addView(timeLabel);
@@ -375,6 +379,7 @@ timeline.addView(timelineSeekBar, cell(-1, -2, 0));
 clipLabel = label("Nenhum vídeo importado", 10);
 clipLabel.setBackgroundColor(Color.rgb(60, 63, 82));
 timeline.addView(clipLabel, cell(-1, 30, 0));
+clipLabel.setVisibility(View.GONE);
 root.addView(timeline, cell(-1, -2, 0));
 editorToolsPanel = box(true, EditorSettings.color(this, EditorSettings.PANEL));
 editorToolsPanel.setPadding(dp(5), dp(5), dp(5), dp(5));
@@ -390,11 +395,11 @@ tool("◑\nCor e preenchimento", v -> adjust(AdjustPanel.FILL)),
 tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
 addRow(panel,
 tool("✥\nMover e transformar", v -> openTransform()),
-libraryButton = tool("Biblioteca", v -> openPinterestLibrary()),
+libraryButton = tool("▣\nBiblioteca", v -> openPinterestLibrary()),
 tool("✳\nEfeitos", v -> showEffects()));
 root.addView(panel, cell(-1, -2, 0));
 Icons.apply(root);
-libraryButton.setTextSize(10);
+libraryButton.setForeground(null);
 libraryButton.setPadding(0, dp(14), 0, 0);
 libraryButton.setCompoundDrawables(null, pinterest(), null, null);
 transformPanel = new TransformPanel(this, videoView,
@@ -489,9 +494,7 @@ updateTimeLabel(position);
 }
 }
 private void toggleMute() {
-muted = !muted;
-applyVolume();
-message(muted ? "Som desligado." : "Som ligado.");
+if (videoLoaded) Fx.volume(this, videoView.adjustments, this::applyVolume);
 }
 private void cut(int mode) {
 trimAt(videoView.getCurrentPosition(), mode);
@@ -512,15 +515,19 @@ return;
 AdjustPanel.show(this, videoView, mode);
 }
 private void showEffects() {
-new EffectsBrowser(this, fx -> {
+Fx.browse(this, new EffectsBrowser(this, fx -> {
 if (videoUri == null) { message("Selecione um clipe primeiro."); return; }
 Adjustments.of(videoUri.toString()).motion = fx.name();
 refreshEffect();
+Fx.controls(this, videoView.adjustments);
 }, preset -> {
-if (preset == null && videoUri != null) Adjustments.of(videoUri.toString()).motion = null;
+if (preset == null && videoUri != null) {
+Adjustments.of(videoUri.toString()).motion = null;
+videoView.adjustments.dist = -1;
+}
 if (preset == null) clearEffect();
 else applyEffect(preset);
-}).show();
+}));
 }
 private void selectLayer(int index) {
 if (index < 0 || index >= layers.size()) return;
