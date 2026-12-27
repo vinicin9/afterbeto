@@ -530,9 +530,7 @@ else applyEffect(preset);
 }
 private void selectLayer(int index) {
 if (index < 0 || index >= layers.size()) return;
-currentLayer = index;
-timelineSeekBar.setLayers(layers, durations, index);
-loadVideo(Uri.parse(layers.get(index)), 0, false);
+open(index, localFor(index), false);
 }
 private void removeLayer() {
 if (layers.isEmpty()) return;
