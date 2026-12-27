@@ -35,6 +35,7 @@ public class TransformPanel extends LinearLayout {
     private final TextView info;
     private final View pad;
     private Track track = new Track();
+    String motion;
     private int mode = 0; // 0 mover, 1 girar, 2 escala
     private float lastX, lastY;
 
@@ -115,6 +116,16 @@ public class TransformPanel extends LinearLayout {
         System.arraycopy(new float[]{0, 0, 1, 0}, 0, t.base, 0, 4);
     }
 
+    static void cut(String from, String to, int p, int mode) {
+        Track a = tracks.get(from);
+        if (a == null || mode == 2) return;
+        Track b = new Track();
+        System.arraycopy(a.base, 0, b.base, 0, 4);
+        for (Map.Entry<Integer, float[]> e : a.keys.entrySet()) b.keys.put(e.getKey() - p, e.getValue().clone());
+        b.curve = a.curve;
+        tracks.put(to, b);
+    }
+
     static void load(String key, org.json.JSONObject data) throws Exception {
         Track t = tracks.get(key);
         if (t == null) t = new Track();
@@ -168,7 +179,13 @@ public class TransformPanel extends LinearLayout {
     }
 
     private void apply() {
-        float[] v = current();
+        float[] v = current().clone();
+        float[] m = {0, 0, 1, 0, 0};
+        MotionPreset fx = MotionPreset.find(motion);
+        if (fx != null) fx.at(clock.now(), m);
+        overlay.setForeground(new android.graphics.drawable.ColorDrawable(((int) (m[4] * 255) << 24) | 0xFFFFFF));
+        float[] own = v.clone();
+        v[0] += m[0]; v[1] += m[1]; v[2] *= m[2]; v[3] += m[3];
         View frame = (View) video.getParent();
         if (frame == null) return;
         video.setTranslationX(v[0] * frame.getWidth());
@@ -190,7 +207,7 @@ public class TransformPanel extends LinearLayout {
         keyButton.setText(track.keys.containsKey(nearestTime()) ? "◆−" : "◇+");
         info.setText(String.format(Locale.getDefault(),
                 "X %.0f%%  Y %.0f%%  %.0f%%  %.0f°  •  %d keyframes",
-                v[0] * 100, v[1] * 100, v[2] * 100, v[3], track.keys.size()));
+                own[0] * 100, own[1] * 100, own[2] * 100, own[3], track.keys.size()));
     }
 
     private boolean drag(MotionEvent e) {
