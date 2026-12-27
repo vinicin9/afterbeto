@@ -14,7 +14,8 @@ import org.json.JSONObject;
 /** Distorções (Android 13+), ajustes manuais e volume. */
 final class Fx {
     static final String[] NAMES = {"Onda", "Ondulação", "Redemoinho", "Bojo", "Pinça",
-            "Espelho", "Pixelar", "Glitch", "Separar RGB", "Caleidoscópio"};
+            "Espelho", "Pixelar", "Glitch", "Separar RGB", "Caleidoscópio",
+            "Inverter", "Preto e branco", "Posterizar", "Vinheta", "Ruído", "Brilho", "Desfoque", "Limiar"};
 
     private static final String SHADER =
             "uniform shader content; uniform float2 res; uniform float t; uniform float s;"
@@ -37,7 +38,17 @@ final class Fx {
             + " if (k == 9) { float g = 6.2832 / (4.0 + floor(mod(seed, 7.0)));"
             + "   float a = abs(mod(atan(c.y, c.x) + t * s * 0.3, g) - g * 0.5);"
             + "   u = 0.5 + float2(cos(a), sin(a)) * r; }"
-            + " return at(u); }";
+            + " half4 h = at(u); float g = dot(h.rgb, half3(0.299, 0.587, 0.114)); float m = min(s, 1.0);"
+            + " if (k == 10) h.rgb = mix(h.rgb, 1.0 - h.rgb, m);"
+            + " if (k == 11) h.rgb = mix(h.rgb, half3(g), m);"
+            + " if (k == 12) { float n = max(2.0, floor(10.0 - s * 4.0)); h.rgb = floor(h.rgb * n) / n; }"
+            + " if (k == 13) h.rgb *= 1.0 - m * smoothstep(0.25, 0.75, r);"
+            + " if (k == 14) h.rgb += (fract(sin(dot(p + t * 37.0 + seed, float2(12.9, 78.2))) * 43758.5) - 0.5) * s * 0.5;"
+            + " if (k == 15) h.rgb *= 1.0 + s * 0.6;"
+            + " if (k == 16) { h = half4(0.0); for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++)"
+            + "   h += at(u + float2(float(x), float(y)) * 0.005 * s) / 25.0; }"
+            + " if (k == 17) h.rgb = mix(h.rgb, half3(step(0.5, g)), m);"
+            + " return h; }";
 
     private static RenderEffect effect(int k, float w, float h, float t, float s, float seed) {
         RuntimeShader shader = new RuntimeShader(SHADER);
@@ -89,7 +100,47 @@ final class Fx {
                 controls(editor, editor.videoView.adjustments);
             }
         };
-        browser.show();
+        Adjustments a = editor.videoUri == null ? null : editor.videoView.adjustments;
+        String color = editor.videoUri == null ? null : EditorBase.clipEffects.get(editor.videoUri.toString());
+        if (a == null || (a.motion == null && a.dist < 0 && color == null)) browser.show();
+        else used(editor, a, color, browser);
+    }
+
+    private static void used(EditorBase editor, Adjustments a, String color, EffectsBrowser browser) {
+        android.app.Dialog d = new android.app.Dialog(editor);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout list = new LinearLayout(editor);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(24, 16, 24, 24);
+        list.addView(item(editor, "Efeitos          + Efeito", 0xFF00E58A, () -> { d.dismiss(); browser.show(); }));
+        MotionPreset motion = MotionPreset.find(a.motion);
+        Runnable open = () -> { d.dismiss(); controls(editor, a); };
+        if (motion != null) row(editor, list, motion.label, open, () -> { a.motion = null; d.dismiss(); editor.refreshEffect(); });
+        if (a.dist >= 0) row(editor, list, NAMES[a.dist], open, () -> { a.dist = -1; d.dismiss(); });
+        if (color != null) row(editor, list, color, () -> { }, () -> { d.dismiss(); editor.clearEffect(); });
+        d.setContentView(list);
+        d.show();
+        d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF14282E));
+        d.getWindow().setGravity(android.view.Gravity.BOTTOM);
+        d.getWindow().setLayout(-1, -2);
+    }
+
+    private static TextView item(Activity activity, String text, int color, Runnable action) {
+        TextView view = new TextView(activity);
+        view.setText(text);
+        view.setTextColor(color);
+        view.setTextSize(15);
+        view.setPadding(24, 36, 24, 36);
+        view.setOnClickListener(v -> action.run());
+        Icons.press(view);
+        return view;
+    }
+
+    private static void row(Activity activity, LinearLayout list, String name, Runnable open, Runnable remove) {
+        LinearLayout line = new LinearLayout(activity);
+        line.addView(item(activity, name, -1, open), new LinearLayout.LayoutParams(0, -2, 1));
+        line.addView(item(activity, "Remover", 0xFFFF6B6B, remove));
+        list.addView(line);
     }
 
     /** {força, velocidade, seed} no instante ms, interpolando os keyframes. */
@@ -163,7 +214,7 @@ final class Fx {
 
     static void save(JSONObject o, Adjustments a) throws Exception {
         o.put("dist", a.dist).put("force", a.force).put("rate", a.rate)
-                .put("seed", a.seed).put("volume", a.volume);
+                .put("seed", a.seed).put("volume", a.volume).put("locked", a.locked);
         JSONObject keys = new JSONObject();
         for (java.util.Map.Entry<Integer, float[]> e : a.fxKeys.entrySet())
             keys.put(String.valueOf(e.getKey()), ProjectSession.array(e.getValue()));
@@ -176,6 +227,7 @@ final class Fx {
         a.rate = (float) o.optDouble("rate", 1);
         a.seed = (float) o.optDouble("seed", 0);
         a.volume = (float) o.optDouble("volume", 1);
+        a.locked = o.optBoolean("locked");
         a.fxKeys.clear();
         JSONObject keys = o.optJSONObject("fxKeys");
         for (java.util.Iterator<String> it = keys == null ? null : keys.keys(); it != null && it.hasNext(); ) {
