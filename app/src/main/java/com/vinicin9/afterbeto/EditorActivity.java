@@ -344,7 +344,7 @@ else playVideo();
 TextView first = tool("|‹", v -> seekGlobal(0));
 TextView last = tool("›|", v -> seekGlobal(total()));
 for (TextView t : new TextView[]{tool("↶", v -> step(false)), tool("↷", v -> step(true)), first, playButton,
-last, tool("⛶", v -> showFormatDialog())}) {
+last, tool("▣", v -> Layers.menu(this)), tool("⛶", v -> showFormatDialog())}) {
 t.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
 t.setTextSize(13);
 LinearLayout.LayoutParams p = cell(40, 34, 0);
