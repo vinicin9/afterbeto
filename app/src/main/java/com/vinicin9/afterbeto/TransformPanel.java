@@ -96,6 +96,35 @@ public class TransformPanel extends LinearLayout {
         addView(right, new LayoutParams(dp(48), -1));
     }
 
+    static org.json.JSONObject save(String key) throws Exception {
+        Track t = tracks.get(key);
+        if (t == null) return null;
+        org.json.JSONObject keys = new org.json.JSONObject();
+        for (Map.Entry<Integer, float[]> e : t.keys.entrySet()) {
+            keys.put(String.valueOf(e.getKey()), ProjectSession.array(e.getValue()));
+        }
+        return new org.json.JSONObject()
+                .put("base", ProjectSession.array(t.base)).put("keys", keys);
+    }
+
+    static void load(String key, org.json.JSONObject data) throws Exception {
+        Track t = new Track();
+        read(data.getJSONArray("base"), t.base);
+        org.json.JSONObject keys = data.getJSONObject("keys");
+        java.util.Iterator<String> times = keys.keys();
+        while (times.hasNext()) {
+            String time = times.next();
+            float[] value = new float[4];
+            read(keys.getJSONArray(time), value);
+            t.keys.put(Integer.parseInt(time), value);
+        }
+        tracks.put(key, t);
+    }
+
+    private static void read(org.json.JSONArray a, float[] out) throws Exception {
+        for (int i = 0; i < 4; i++) out[i] = (float) a.getDouble(i);
+    }
+
     public void setClip(String key) {
         if (key == null) {
             track = new Track();
