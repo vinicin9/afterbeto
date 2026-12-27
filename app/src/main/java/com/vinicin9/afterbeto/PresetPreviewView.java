@@ -12,7 +12,7 @@ public class PresetPreviewView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final float[] v = new float[5];
     private Bitmap bitmap;
-    private MotionPreset preset = MotionPreset.SHAKE;
+    private MotionPreset preset = MotionPreset.FX0;
     private CurveView curve;
 
     public PresetPreviewView(Context context) { super(context); }
@@ -24,9 +24,7 @@ public class PresetPreviewView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (bitmap == null) return;
-        float t = (SystemClock.uptimeMillis() % 1200) / 1200f;
-        if (curve != null) t = curve.ease(t);
-        preset.sample(t, v);
+        preset.at((int) (SystemClock.uptimeMillis() % 1500), v);
 
         float w = getWidth(), h = getHeight();
         float fit = Math.max(w / bitmap.getWidth(), h / bitmap.getHeight());
