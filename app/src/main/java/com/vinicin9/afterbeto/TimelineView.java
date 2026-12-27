@@ -518,8 +518,6 @@ public class TimelineView extends View {
 
             if (dragging && dragRow >= 0 && edge >= 0 && !clips.get(dragRow).locked) {
                 dragging = false;
-                listener.onSelect(dragRow);
-
                 int length = durations.get(dragRow);
 
                 listener.onTrim(
