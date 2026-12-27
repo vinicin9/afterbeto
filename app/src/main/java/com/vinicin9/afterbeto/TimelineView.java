@@ -41,6 +41,8 @@ public class TimelineView extends View {
     private boolean dragging;
     private boolean picked;
     private boolean reordered;
+    boolean all;
+    private int[] starts;
     private List<String> uriList;
     private List<Integer> valueList;
     private final java.util.TreeSet<Integer> marks = new java.util.TreeSet<>();
@@ -170,7 +172,7 @@ public class TimelineView extends View {
                     * pixelsPerMs();
 
             paint.setColor(
-                    i == selected
+                    all || i == selected
                             ? Color.rgb(0, 220, 130)
                             : Color.rgb(35, 75, 68)
             );
@@ -263,6 +265,8 @@ public class TimelineView extends View {
             startPosition = time;
             dragging = false;
             reordered = false;
+            starts = new int[clips.size()];
+            for (int i = 0; i < starts.length; i++) starts[i] = offset(i);
             dragRow = -1;
             edge = -1;
             trim = 0;
@@ -304,6 +308,18 @@ public class TimelineView extends View {
         } else if (action == MotionEvent.ACTION_MOVE) {
 
             float moved = event.getX() - downX;
+
+            if (dragRow >= 0 && (all || clips.get(dragRow).locked)) {
+                if (all && (dragging || Math.abs(moved) > dp(8))) {
+                    dragging = true;
+                    int delta = (int) (moved / pixelsPerMs());
+                    for (int start : starts) delta = Math.max(delta, -start);
+                    for (int i = 0; i < starts.length; i++)
+                        if (!clips.get(i).locked) clips.get(i).offset = starts[i] + delta;
+                    invalidate();
+                }
+                return true;
+            }
 
             // Arrastar o clipe selecionado para cima ou para baixo troca a camada.
             if (picked && dragRow >= 0 && dragRow == selected && edge < 0) {
@@ -366,7 +382,7 @@ public class TimelineView extends View {
                 return true;
             }
 
-            if (dragRow >= 0 && edge >= 0) {
+            if (dragRow >= 0 && edge >= 0 && !clips.get(dragRow).locked) {
 
                 int length = durations.get(dragRow);
 
@@ -387,7 +403,7 @@ public class TimelineView extends View {
             } else {
 
                 // Toque em área vazia.
-                picked = false;
+                picked = all = false;
                 listener.onSelect(-1);
             }
 
