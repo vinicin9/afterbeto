@@ -120,7 +120,7 @@ abstract class EditorBase extends Activity {
                 timelineSeekBar.setProgress(position);
                 updateTimeLabel(position);
             }
-            handler.postDelayed(this, 200);
+            handler.postDelayed(this, 16);
         }
     };
 
