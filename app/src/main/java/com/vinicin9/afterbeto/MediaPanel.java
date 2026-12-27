@@ -41,7 +41,16 @@ final class MediaPanel {
         bar.setHorizontalScrollBarEnabled(false);
         bar.setBackgroundColor(BAR);
         bar.addView(row, new ViewGroup.LayoutParams(-2, -1));
-        return bar;
+        android.widget.HorizontalScrollView tools = new HorizontalScrollView(e);
+        tools.setBackgroundColor(BAR);
+        tools.setVisibility(View.GONE);
+        AdjustLayers.strip = new LinearLayout(e);
+        tools.addView(AdjustLayers.strip, new ViewGroup.LayoutParams(-2, -1));
+        AdjustLayers.selected = null;
+        FrameLayout holder = new FrameLayout(e);
+        holder.addView(bar, new FrameLayout.LayoutParams(-1, -1));
+        holder.addView(tools, new FrameLayout.LayoutParams(-1, -1));
+        return holder;
     }
 
     private static void tab(EditorBase e, LinearLayout row, int icon, String name, Runnable action) {
