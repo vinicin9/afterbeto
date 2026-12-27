@@ -22,6 +22,7 @@ public class Adjustments {
     public int fillAmount = 50;
     private int lastFill;
     private float[] lastColor;
+    public String motion;
 
     public static Adjustments of(String uri) {
         Adjustments found = ALL.get(uri);
@@ -58,12 +59,6 @@ public class Adjustments {
     }
 
     public void apply(BetoVideoView view, int time) {
-        float[] t = transformAt(time);
-        view.setScaleX(t[0] / 100f);
-        view.setScaleY(t[0] / 100f);
-        view.setRotation(t[1]);
-        view.setTranslationX(view.getWidth() * t[2] / 100f);
-        view.setTranslationY(view.getHeight() * t[3] / 100f);
         view.setAlpha(values[4] / 100f);
 
         float[] color = Arrays.copyOfRange(values, 5, 10);
