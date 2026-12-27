@@ -1,29 +1,14 @@
 package com.vinicin9.afterbeto;
-import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-import org.json.JSONArray;
-import org.json.JSONObject;
+import android.view.*;
+import android.widget.*;
+import org.json.*;
 import java.util.ArrayList;
-import java.util.Locale;
 public class EditorActivity extends EditorBase {
 private static final String KEY_URI = "video_uri";
 private static final String KEY_POSITION = "video_position";
@@ -443,7 +428,6 @@ setContentView(page);
 setContentView(root);
 }
 }
-
 private void showPanel(View panel) {
 for (View v : new View[]{editorToolsPanel, transformPanel}) {
 v.setVisibility(v == panel ? View.VISIBLE : View.GONE);
@@ -488,9 +472,6 @@ private TextView tool(String text, View.OnClickListener action) {
 TextView view = label(text, text.contains("\n") ? 10 : 18);
 view.setOnClickListener(action);
 return view;
-}
-private TextView soon(String text) {
-return tool(text, v -> message("Em breve."));
 }
 private void addRow(LinearLayout panel, TextView... items) {
 LinearLayout row = box(false, Color.TRANSPARENT);
@@ -594,4 +575,6 @@ height = maxHeight;
 width = Math.round(height * ratio);
 }
 previewFrame.setLayoutParams(
-new FrameLayout.LayoutPa
+new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
+}
+}
