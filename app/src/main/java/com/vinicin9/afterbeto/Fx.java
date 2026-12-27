@@ -84,15 +84,16 @@ final class Fx {
         if (Build.VERSION.SDK_INT < 33 || view == null || view.getWidth() == 0) return;
         StringBuilder key = new StringBuilder();
         RenderEffect chain = null;
-        for (FxLayer f : a.fx) {
+        for (Adjustments src : AdjustLayers.active(a, ms)) for (FxLayer f : src.fx) {
             int k = java.util.Arrays.asList(NAMES).indexOf(f.label());
             AeEffects.Effect ae = k < 0 ? f.effect() : null;
             if (!f.type.startsWith(FxLayer.SHADER) || (k < 0 && ae == null)) continue;
-            float[] v = params(f, ms);
+            int at = AdjustLayers.local(src, a, ms);
+            float[] v = params(f, at);
             if (v[0] == 0) continue;
             key.append(f.label()).append(' ').append(ms).append(' ').append(java.util.Arrays.toString(v)).append(view.getWidth());
-            RenderEffect next = k >= 0 ? effect(k, view.getWidth(), view.getHeight(), ms / 1000f * v[1], v[0], v[2])
-                    : ae(ae, view.getWidth(), view.getHeight(), ms / 1000f * v[1], v[0], v[2]);
+            RenderEffect next = k >= 0 ? effect(k, view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2])
+                    : ae(ae, view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2]);
             if (next == null) continue;
             chain = chain == null ? next : RenderEffect.createChainEffect(next, chain);
         }
@@ -110,12 +111,13 @@ final class Fx {
     }
 
     static void motion(Adjustments a, int ms, float[] m) {
-        for (FxLayer f : a.fx) {
+        for (Adjustments src : AdjustLayers.active(a, ms)) for (FxLayer f : src.fx) {
             MotionPreset p = f.motion();
             if (p == null) continue;
-            float[] v = params(f, ms), n = {0, 0, 1, 0, 0};
+            int at = AdjustLayers.local(src, a, ms);
+            float[] v = params(f, at), n = {0, 0, 1, 0, 0};
             int shift = p.category.equals("Entrada") ? 0 : (int) (v[2] * 137);
-            p.at((int) (ms * v[1]) + shift, n);
+            p.at((int) (at * v[1]) + shift, n);
             m[0] += n[0] * v[0];
             m[1] += n[1] * v[0];
             m[2] *= Math.max(0.05f, 1 + (n[2] - 1) * v[0]);
