@@ -11,14 +11,19 @@ import org.json.JSONObject;
 /** Camadas de ajuste: os efeitos valem para o vídeo abaixo, no intervalo de tempo da camada. */
 final class AdjustLayers {
     static final List<Adjustments> LIST = new ArrayList<>();
+    static List<Adjustments> CLIPS = new ArrayList<>();
 
     /** O próprio clipe e as camadas de ajuste ativas neste instante, na ordem de aplicação. */
     static List<Adjustments> active(Adjustments clip, int ms) {
         List<Adjustments> found = new ArrayList<>();
         found.add(clip);
         int global = Math.max(0, clip.offset) + ms;
+        int index = CLIPS.indexOf(clip);
         for (Adjustments a : LIST)
-            if (!a.off && global >= a.offset && global < a.offset + a.out) found.add(a);
+            if (!a.off && global >= a.offset && global < a.offset + a.out && (index < 0 || index >= a.row))
+                found.add(a);
+        // As de baixo são aplicadas primeiro.
+        java.util.Collections.sort(found.subList(1, found.size()), (x, y) -> y.row - x.row);
         return found;
     }
 
@@ -75,6 +80,7 @@ final class AdjustLayers {
                 b.name = a.name + " (cópia)";
                 b.offset = a.offset + a.out;
                 b.out = a.out;
+                b.row = a.row;
                 for (FxLayer f : a.fx) b.fx.add(f.copy(0));
                 LIST.add(b);
                 changed(e);
@@ -121,7 +127,7 @@ final class AdjustLayers {
         for (Adjustments a : LIST) {
             JSONObject o = new JSONObject();
             Fx.save(o, a);
-            list.put(o.put("name", a.name).put("off", a.off).put("offset", a.offset).put("out", a.out));
+            list.put(o.put("name", a.name).put("off", a.off).put("offset", a.offset).put("out", a.out).put("row", a.row));
         }
         return list;
     }
@@ -136,6 +142,7 @@ final class AdjustLayers {
             a.off = o.optBoolean("off");
             a.offset = o.optInt("offset");
             a.out = o.optInt("out", 3000);
+            a.row = o.optInt("row");
             LIST.add(a);
         }
     }
