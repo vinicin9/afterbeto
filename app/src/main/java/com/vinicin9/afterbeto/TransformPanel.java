@@ -181,8 +181,7 @@ public class TransformPanel extends LinearLayout {
     private void apply() {
         float[] v = current().clone();
         float[] m = {0, 0, 1, 0, 0};
-        MotionPreset fx = MotionPreset.find(motion);
-        if (fx != null) Fx.motion(fx, video.adjustments, clock.now(), m);
+        Fx.motion(video.adjustments, clock.now(), m);
         Fx.distort((View) video.getParent(), video.adjustments, clock.now());
         overlay.setForeground(new android.graphics.drawable.ColorDrawable(((int) (m[4] * 255) << 24) | 0xFFFFFF));
         float[] own = v.clone();
