@@ -25,6 +25,9 @@ public class EffectsBrowser {
 
     private final Activity activity;
     private final Picker picker;
+    public interface MotionPicker { void pick(MotionPreset fx); }
+    private final MotionPicker motion;
+    private final android.graphics.Bitmap gojo;
     private final Dialog dialog;
     private final LinearLayout grid;
     private final LinearLayout chips;
@@ -32,14 +35,17 @@ public class EffectsBrowser {
     private String category = "Todos";
     private String query = "";
 
-    public EffectsBrowser(Activity activity, Picker picker) {
+    public EffectsBrowser(Activity activity, MotionPicker motion, Picker picker) {
         this.activity = activity;
+        this.motion = motion;
+        gojo = android.graphics.BitmapFactory.decodeResource(activity.getResources(), R.drawable.gojo);
         this.picker = picker;
         dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar);
 
         Set<String> found = new LinkedHashSet<>();
         found.add("Todos");
-        int count = 0;
+        int count = MotionPreset.values().length;
+        for (MotionPreset p : MotionPreset.values()) found.add(p.category);
         for (Effects.Preset preset : Effects.getAll()) {
             found.add(String.valueOf(preset.category));
             count++;
@@ -112,6 +118,24 @@ public class EffectsBrowser {
 
         List<View> tiles = new ArrayList<>();
         tiles.add(tile("Sem efeito", Color.DKGRAY, null));
+        for (MotionPreset p : MotionPreset.values()) {
+            if (!(category.equals("Todos") || category.equals(p.category))
+                    || !p.label.toLowerCase().contains(query)) continue;
+            android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
+            PresetPreviewView preview = new PresetPreviewView(activity);
+            preview.setBitmap(gojo);
+            preview.setPreset(p);
+            card.addView(preview);
+            TextView name = text(p.label, 12);
+            name.setShadowLayer(6, 0, 1, Color.BLACK);
+            name.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            card.addView(name);
+            card.setOnClickListener(v -> {
+                motion.pick(p);
+                dialog.dismiss();
+            });
+            tiles.add(card);
+        }
         for (Effects.Preset preset : Effects.getAll()) {
             boolean inCategory = category.equals("Todos")
                     || category.equals(String.valueOf(preset.category));
@@ -130,7 +154,7 @@ public class EffectsBrowser {
     }
 
     private LinearLayout.LayoutParams cell() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(88), 1);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(132), 1);
         params.setMargins(dp(3), dp(3), dp(3), dp(3));
         return params;
     }
