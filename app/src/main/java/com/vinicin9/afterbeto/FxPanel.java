@@ -50,13 +50,15 @@ final class FxPanel {
         String title = motion != null ? motion.label : a.dist >= 0 ? Fx.NAMES[a.dist] : "Efeito";
         if (motion != null && a.dist >= 0) title += " + " + Fx.NAMES[a.dist];
         header.addView(button("▼  " + title, null), new LinearLayout.LayoutParams(0, -1, 1));
-        header.addView(button("🗑", v -> {
+        TextView trash = button("🗑", v -> {
             a.motion = null;
             a.dist = -1;
             a.fxKeys.clear();
             editor.refreshEffect();
             dialog.dismiss();
-        }), new LinearLayout.LayoutParams(dp(48), -1));
+        });
+        Icons.set(trash, "🗑");
+        header.addView(trash, new LinearLayout.LayoutParams(dp(48), -1));
         main.addView(header, new LinearLayout.LayoutParams(-1, dp(40)));
         body = column();
         main.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
