@@ -33,6 +33,11 @@ public class Clips {
             b.out = a.in + length;
             b.offset = Math.max(0, a.offset) + p;
             b.motion = a.motion;
+            b.dist = a.dist;
+            b.force = a.force;
+            b.rate = a.rate;
+            b.seed = a.seed;
+            b.volume = a.volume;
             TransformPanel.cut(layers.get(i), key, p, 1);
             layers.add(i + 1, key);
             durations.add(i + 1, length - p);
