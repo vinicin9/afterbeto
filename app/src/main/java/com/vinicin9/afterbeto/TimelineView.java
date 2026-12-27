@@ -291,6 +291,12 @@ public class TimelineView extends View {
             canvas.drawRoundRect(start, top, end, top + dp(50), dp(5), dp(5), paint);
             paint.setColor(Color.WHITE);
             canvas.drawRect(end - dp(6), top + dp(12), end - dp(3), top + dp(38), paint);
+            if (a == AdjustLayers.selected) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(2));
+                canvas.drawRoundRect(start, top, end, top + dp(50), dp(5), dp(5), paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             canvas.drawText(a.name, Math.max(start, 0) + dp(8), top + dp(20), paint);
             paint.setColor(Color.rgb(245, 197, 66));
             for (FxLayer f : a.fx) for (int key : f.keys.keySet())
@@ -348,6 +354,8 @@ public class TimelineView extends View {
                 }
             }
         }
+        if (adj == null && action == MotionEvent.ACTION_DOWN && AdjustLayers.selected != null)
+            AdjustLayers.select((EditorBase) getContext(), null);
         if (adj != null) {
             float moved = event.getX() - downX;
             if (action == MotionEvent.ACTION_MOVE && (dragging || Math.abs(moved) > dp(8)
@@ -367,7 +375,7 @@ public class TimelineView extends View {
                 invalidate();
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 if (!dragging && action == MotionEvent.ACTION_UP)
-                    AdjustLayers.menu((EditorBase) getContext(), adj);
+                    AdjustLayers.select((EditorBase) getContext(), adj);
                 else ((EditorBase) getContext()).refreshEffect();
                 dragging = false;
                 adj = null;
