@@ -417,6 +417,8 @@ transformPanel = new TransformPanel(this, videoView,
 effectOverlay);
 transformPanel.setBackgroundColor(EditorSettings.color(this, EditorSettings.PANEL));
 root.addView(transformPanel, cell(-1, 220, 0));
+novaBar = MediaPanel.bar(this, this::showEffects);
+root.addView(novaBar, cell(-1, 64, 0));
 showPanel(null);
 if (landscape) {
 ScrollView page = new ScrollView(this);
@@ -428,7 +430,9 @@ setContentView(page);
 setContentView(root);
 }
 }
+private View novaBar;
 private void showPanel(View panel) {
+if (novaBar != null) novaBar.setVisibility(panel == null ? View.VISIBLE : View.GONE);
 for (View v : new View[]{editorToolsPanel, transformPanel}) {
 v.setVisibility(v == panel ? View.VISIBLE : View.GONE);
 }
