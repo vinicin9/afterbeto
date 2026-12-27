@@ -60,6 +60,8 @@ abstract class EditorBase extends Activity {
     protected Uri videoUri;
 
     protected String selectedEffectName;
+    // Efeito de cada camada (sobrevive à troca de tema).
+    protected static final java.util.Map<String, String> clipEffects = new java.util.HashMap<>();
 
     protected boolean videoLoaded = false;
 
@@ -171,6 +173,7 @@ abstract class EditorBase extends Activity {
             return true;
         });
         videoView.setVideoURI(uri);
+        refreshEffect();
     }
 
     protected void resetPlayer() {
@@ -179,6 +182,7 @@ abstract class EditorBase extends Activity {
         Icons.set(playButton, "▶");
         player = null;
         videoUri = null;
+        effectOverlay.setBackgroundColor(Color.TRANSPARENT);
         transformPanel.setClip(null);
         videoLoaded = false;
         userSeeking = false;
@@ -207,6 +211,7 @@ abstract class EditorBase extends Activity {
         Icons.set(playButton, "▶");
         handler.removeCallbacks(timelineUpdater);
         if (videoLoaded && videoView.isPlaying()) {
+            savedPosition = videoView.getCurrentPosition();
             videoView.pause();
         }
     }
@@ -217,32 +222,35 @@ abstract class EditorBase extends Activity {
     }
 
     protected void applyEffect(Effects.Preset preset) {
-        int color = preset.overlayColor;
-        int alpha = Math.max(0, Math.min(255,
-                Math.round(Color.alpha(color) * preset.intensity)));
-        effectOverlay.setBackgroundColor(Color.argb(
-                alpha,
-                Color.red(color),
-                Color.green(color),
-                Color.blue(color)));
-        selectedEffectName = preset.name;
+        if (videoUri == null) {
+            message("Selecione uma camada primeiro.");
+            return;
+        }
+        clipEffects.put(videoUri.toString(), preset.name);
+        refreshEffect();
     }
 
     protected void clearEffect() {
-        selectedEffectName = null;
-        effectOverlay.setBackgroundColor(Color.TRANSPARENT);
+        if (videoUri != null) clipEffects.remove(videoUri.toString());
+        refreshEffect();
     }
 
     protected void restoreEffect(String name) {
-        if (name == null) {
-            return;
-        }
+        selectedEffectName = name;
+    }
+
+    protected void refreshEffect() {
+        selectedEffectName = videoUri == null ? null : clipEffects.get(videoUri.toString());
+        int result = Color.TRANSPARENT;
         for (Effects.Preset preset : Effects.getAll()) {
-            if (name.equals(preset.name)) {
-                applyEffect(preset);
-                return;
+            if (preset.name.equals(selectedEffectName)) {
+                int c = preset.overlayColor;
+                int alpha = Math.max(0, Math.min(255, Math.round(Color.alpha(c)
+                        * preset.intensity * EditorSettings.intensity(this) / 100f)));
+                result = Color.argb(alpha, Color.red(c), Color.green(c), Color.blue(c));
             }
         }
+        effectOverlay.setBackgroundColor(result);
     }
 
     protected void updateTimeLabel(int position) {
