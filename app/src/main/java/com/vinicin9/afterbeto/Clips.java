@@ -9,8 +9,23 @@ public class Clips {
     public static boolean cut(List<String> layers, List<Integer> durations, int i, int p, int mode) {
         if (i < 0 || i >= layers.size()) return false;
         int length = durations.get(i);
-        if (p < 200 || p > length - 200) return false;
         Adjustments a = Adjustments.of(layers.get(i));
+        if (mode == 2 && p > length && a.source > a.in + length) {
+            a.out = Math.min(a.in + p, a.source);
+            durations.set(i, a.out - a.in);
+            return true;
+        }
+        if (mode == 0 && p < 0 && a.in > 0) {
+            int d = Math.min(-p, a.in);
+            a.in -= d;
+            a.offset = Math.max(0, a.offset - d);
+            shift(a, -d);
+            Fx.cut(a, a, -d);
+            TransformPanel.cut(layers.get(i), layers.get(i), -d, 0);
+            durations.set(i, length + d);
+            return true;
+        }
+        if (p < 200 || p > length - 200) return false;
         if (mode == 0) {
             a.in += p;
             a.offset = Math.max(0, a.offset) + p;
