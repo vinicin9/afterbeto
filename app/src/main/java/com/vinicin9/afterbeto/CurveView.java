@@ -2,6 +2,7 @@ package com.vinicin9.afterbeto;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.MotionEvent;
@@ -44,34 +45,42 @@ public class CurveView extends View {
     }
 
     // Margem vertical de 25% para curvas que passam de 0..1
-    private float px(float x) { return x * getWidth(); }
+    private float px(float x) { return getWidth() * (0.06f + x * 0.88f); }
     private float py(float y) { return getHeight() * (0.75f - y * 0.5f); }
 
     @Override
     protected void onDraw(Canvas canvas) {
+        canvas.drawColor(0xFF17181F);
         paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1);
+        paint.setColor(0xFF34363F);
+        for (int i = 0; i <= 4; i++) {
+            canvas.drawLine(px(i / 4f), py(0), px(i / 4f), py(1), paint);
+            canvas.drawLine(px(0), py(i / 4f), px(1), py(i / 4f), paint);
+        }
         paint.setStrokeWidth(3);
-        paint.setColor(0xFF888888);
+        paint.setColor(0xFF9A9CA8);
         canvas.drawLine(px(0), py(0), px(c[0]), py(c[1]), paint);
         canvas.drawLine(px(1), py(1), px(c[2]), py(c[3]), paint);
-
-        paint.setStrokeWidth(8);
-        paint.setColor(0xFF00FF88);
+        paint.setStrokeWidth(7);
+        paint.setColor(0xFFF5C542);
         path.reset();
         path.moveTo(px(0), py(0));
         path.cubicTo(px(c[0]), py(c[1]), px(c[2]), py(c[3]), px(1), py(1));
         canvas.drawPath(path, paint);
-
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFFFFFFF);
+        paint.setColor(Color.WHITE);
         canvas.drawCircle(px(c[0]), py(c[1]), 18, paint);
         canvas.drawCircle(px(c[2]), py(c[3]), 18, paint);
+        paint.setTextSize(28);
+        canvas.drawText(String.format(java.util.Locale.US, "%.2f, %.2f, %.2f, %.2f",
+                c[0], c[1], c[2], c[3]), 16, getHeight() - 10, paint);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (getWidth() == 0 || getHeight() == 0) return false;
-        float x = Math.max(0, Math.min(1, e.getX() / getWidth()));
+        float x = Math.max(0, Math.min(1, (e.getX() / getWidth() - 0.06f) / 0.88f));
         float y = (0.75f - e.getY() / getHeight()) * 2;
         if (e.getAction() == MotionEvent.ACTION_DOWN) {
             float d1 = (float) Math.hypot(e.getX() - px(c[0]), e.getY() - py(c[1]));
