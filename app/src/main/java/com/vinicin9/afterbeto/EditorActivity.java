@@ -38,7 +38,8 @@ public class EditorActivity extends Activity {
     private View effectOverlay;
     private TextView placeholder, formatLabel, timeLabel, clipLabel, playButton;
     private TimelineView timelineSeekBar;
-    private LinearLayout editorToolsPanel;
+    private LinearLayout editorToolsPanel, mediaPanel;
+    private TransformPanel transformPanel;
     private final ArrayList<String> layers = new ArrayList<>();
     private final ArrayList<Integer> durations = new ArrayList<>();
     private int currentLayer = 0;
@@ -228,12 +229,14 @@ public class EditorActivity extends Activity {
 
             @Override
             public void onSelect(int layer) {
+                // Toque no vazio: tira a seleção sem mexer na reprodução.
                 if (layer < 0) {
-                    editorToolsPanel.setVisibility(View.GONE);
+                    showPanel(mediaPanel);
                     return;
                 }
-                editorToolsPanel.setVisibility(View.VISIBLE);
-                selectLayer(layer);
+                showPanel(editorToolsPanel);
+                // Não recarrega o clipe que já está aberto.
+                if (layer != currentLayer || !videoLoaded) selectLayer(layer);
             }
         });
         timeline.addView(timelineSeekBar, cell(-1, -2, 0));
@@ -257,15 +260,24 @@ public class EditorActivity extends Activity {
                 soon("▣\nBorda e sombra"),
                 tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
         addRow(panel,
-                tool("✥\nMover e transformar", v -> adjust(AdjustPanel.TRANSFORM)),
+                tool("✥\nMover e transformar", v -> openTransform()),
                 soon("◇\nEditar forma"),
                 tool("📌\nBiblioteca", v -> openPinterestLibrary()),
                 tool("✳\nEfeitos", v -> showEffects()));
         root.addView(panel, cell(-1, -2, 0));
-        // Começa escondido até selecionar um clipe.
-        editorToolsPanel.setVisibility(View.GONE);
+        mediaPanel = box(true, Color.rgb(34, 36, 52));
+        mediaPanel.setPadding(dp(5), dp(5), dp(5), dp(5));
+        addRow(mediaPanel,
+                tool("🎬\nVídeo", v -> openVideoPicker()),
+                soon("🖼\nFoto"),
+                soon("📷\nCâmera"));
+        root.addView(mediaPanel, cell(-1, -2, 0));
 
         Icons.apply(root);
+        transformPanel = new TransformPanel(this, videoView,
+                () -> showPanel(editorToolsPanel));
+        root.addView(transformPanel, cell(-1, 220, 0));
+        showPanel(mediaPanel);
         if (landscape) {
             ScrollView page = new ScrollView(this);
             page.setFitsSystemWindows(true);
@@ -275,6 +287,20 @@ public class EditorActivity extends Activity {
         } else {
             setContentView(root);
         }
+    }
+
+    private void showPanel(View panel) {
+        for (View v : new View[]{editorToolsPanel, mediaPanel, transformPanel}) {
+            v.setVisibility(v == panel ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void openTransform() {
+        if (!videoLoaded) {
+            message("Importe um vídeo primeiro.");
+            return;
+        }
+        showPanel(transformPanel);
     }
 
     private void openPinterestLibrary() {
@@ -387,7 +413,7 @@ public class EditorActivity extends Activity {
             currentLayer = 0;
             resetPlayer();
             timelineSeekBar.setLayers(layers, durations, 0);
-            editorToolsPanel.setVisibility(View.GONE);
+            showPanel(mediaPanel);
         } else {
             selectLayer(Math.min(currentLayer, layers.size() - 1));
         }
@@ -474,6 +500,7 @@ public class EditorActivity extends Activity {
     private void loadVideo(Uri uri, int startPosition, boolean announce) {
         resetPlayer();
         videoUri = uri;
+        transformPanel.setClip(uri.toString());
         savedPosition = startPosition;
         announceImport = announce;
         clipLabel.setText("Carregando vídeo...");
@@ -492,142 +519,4 @@ public class EditorActivity extends Activity {
             timelineSeekBar.setMax(Math.max(1, videoDuration));
             timelineSeekBar.setProgress(savedPosition);
             updateTimeLabel(savedPosition);
-            videoView.seekTo(Math.max(1, savedPosition));
-            clipLabel.setText("VÍDEO • " + formatTime(videoDuration));
-            updateCanvasSize();
-            if (announceImport) {
-                announceImport = false;
-                message("Vídeo importado com sucesso.");
-            }
-        });
-        videoView.setOnCompletionListener(mp -> {
-            Icons.set(playButton, "▶");
-            handler.removeCallbacks(timelineUpdater);
-            savedPosition = 0;
-            videoView.seekTo(1);
-            timelineSeekBar.setProgress(0);
-            updateTimeLabel(0);
-        });
-        videoView.setOnErrorListener((mp, what, extra) -> {
-            resetPlayer();
-            message("Não foi possível abrir este vídeo.");
-            return true;
-        });
-        videoView.setVideoURI(uri);
-    }
-
-    private void resetPlayer() {
-        handler.removeCallbacks(timelineUpdater);
-        videoView.stopPlayback();
-        Icons.set(playButton, "▶");
-        player = null;
-        videoUri = null;
-        videoLoaded = false;
-        userSeeking = false;
-        videoDuration = 0;
-        savedPosition = 0;
-        videoView.setVisibility(View.GONE);
-        placeholder.setVisibility(View.VISIBLE);
-        timelineSeekBar.setProgress(0);
-        timelineSeekBar.setMax(1);
-        updateTimeLabel(0);
-        clipLabel.setText("Nenhum vídeo importado");
-    }
-
-    private void playVideo() {
-        if (!videoLoaded) {
-            message("Importe um vídeo primeiro.");
-            return;
-        }
-        videoView.start();
-        Icons.set(playButton, "Ⅱ");
-        handler.removeCallbacks(timelineUpdater);
-        handler.post(timelineUpdater);
-    }
-
-    private void pauseVideo() {
-        Icons.set(playButton, "▶");
-        handler.removeCallbacks(timelineUpdater);
-        if (videoLoaded && videoView.isPlaying()) {
-            videoView.pause();
-        }
-    }
-
-    private void seekTo(int position) {
-        savedPosition = position;
-        videoView.seekTo(position);
-    }
-
-    private void applyEffect(Effects.Preset preset) {
-        int color = preset.overlayColor;
-        int alpha = Math.max(0, Math.min(255,
-                Math.round(Color.alpha(color) * preset.intensity)));
-        effectOverlay.setBackgroundColor(Color.argb(
-                alpha,
-                Color.red(color),
-                Color.green(color),
-                Color.blue(color)));
-        selectedEffectName = preset.name;
-    }
-
-    private void clearEffect() {
-        selectedEffectName = null;
-        effectOverlay.setBackgroundColor(Color.TRANSPARENT);
-    }
-
-    private void restoreEffect(String name) {
-        if (name == null) {
-            return;
-        }
-        for (Effects.Preset preset : Effects.getAll()) {
-            if (name.equals(preset.name)) {
-                applyEffect(preset);
-                return;
-            }
-        }
-    }
-
-    private void updateTimeLabel(int position) {
-        timeLabel.setText(
-                formatTime(position) + " / " + formatTime(videoDuration));
-    }
-
-    private String formatTime(int milliseconds) {
-        int seconds = Math.max(0, milliseconds / 1000);
-        int hours = seconds / 3600;
-        int minutes = (seconds / 60) % 60;
-        seconds %= 60;
-        if (hours > 0) {
-            return String.format(Locale.getDefault(),
-                    "%d:%02d:%02d", hours, minutes, seconds);
-        }
-        return String.format(Locale.getDefault(),
-                "%02d:%02d", minutes, seconds);
-    }
-
-    private void message(String text) {
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
-    }
-
-    @Override
-    protected void onPause() {
-        if (videoLoaded) {
-            savedPosition = videoView.getCurrentPosition();
-        }
-        pauseVideo();
-        super.onPause();
-    }
-
-    @Override
-    protected void onStop() {
-        userSeeking = false;
-        super.onStop();
-    }
-
-    @Override
-    protected void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
-        videoView.stopPlayback();
-        super.onDestroy();
-    }
-}
+    
