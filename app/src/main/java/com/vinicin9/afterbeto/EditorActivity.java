@@ -138,34 +138,145 @@ public class EditorActivity extends EditorBase {
 		}
 	}
 
+	private JSONObject snapshot() throws Exception {
+		JSONArray list = new JSONArray();
+		for (int i = 0; i < layers.size(); i++) {
+			String uri = layers.get(i);
+			JSONObject item = new JSONObject();
+			item.put("uri", uri);
+			item.put("duration", durations.get(i));
+			item.putOpt("effect", clipEffects.get(uri));
+			item.putOpt("transform", TransformPanel.save(uri));
+			list.put(item);
+		}
+		JSONObject data = new JSONObject();
+		data.put("width", projectWidth);
+		data.put("height", projectHeight);
+		data.put("layers", list);
+		return data;
+	}
+
 	private void saveProject() {
 		if (projectId == null || !canSave) return;
 		try {
-			JSONArray list = new JSONArray();
-			for (int i = 0; i < layers.size(); i++) {
-				String uri = layers.get(i);
-				JSONObject item = new JSONObject();
-				item.put("uri", uri);
-				item.put("duration", durations.get(i));
-				item.putOpt("effect", clipEffects.get(uri));
-				item.putOpt("transform", TransformPanel.save(uri));
-				list.put(item);
-			}
-			JSONObject data = new JSONObject();
-			data.put("width", projectWidth);
-			data.put("height", projectHeight);
-			data.put("layer", currentLayer);
-			data.put("layers", list);
-			ProjectSession.save(this, projectId, data);
+			ProjectSession.save(this, projectId, snapshot().put("layer", currentLayer));
 		} catch (Exception e) {
 			message("Erro ao salvar o projeto: " + e.getMessage());
 		}
 	}
 
+	private final EditHistory history = new EditHistory();
+
+	private final Runnable recorder = new Runnable() {
+		@Override
+		public void run() {
+			record();
+			handler.postDelayed(this, 500);
+		}
+	};
+
+	private void record() {
+		if (durations.contains(0)) return; // vídeo ainda carregando
+		try {
+			history.record(snapshot().toString());
+		} catch (Exception e) {
+			message("Não foi possível guardar o histórico.");
+		}
+	}
+
+	private void step(boolean redo) {
+		record();
+		String state = redo ? history.redo() : history.undo();
+		if (state == null) {
+			message(redo ? "Nada para refazer." : "Nada para desfazer.");
+			return;
+		}
+		try {
+			JSONObject data = new JSONObject(state);
+			JSONArray list = data.getJSONArray("layers");
+			ArrayList<String> before = new ArrayList<>(layers);
+			String open = videoUri == null ? null : videoUri.toString();
+			for (String uri : before) {
+				clipEffects.remove(uri);
+				TransformPanel.clear(uri);
+			}
+			pauseVideo();
+			layers.clear();
+			durations.clear();
+			for (int i = 0; i < list.length(); i++) {
+				JSONObject item = list.getJSONObject(i);
+				String uri = item.getString("uri");
+				layers.add(uri);
+				durations.add(item.getInt("duration"));
+				if (item.has("effect")) clipEffects.put(uri, item.getString("effect"));
+				if (item.has("transform")) TransformPanel.load(uri, item.getJSONObject("transform"));
+			}
+			projectWidth = data.getInt("width");
+			projectHeight = data.getInt("height");
+			formatLabel.setText("After Beto  •  " + getFormatText());
+			updateCanvasSize();
+			if (layers.isEmpty()) {
+				currentLayer = 0;
+				resetPlayer();
+				timelineSeekBar.setLayers(layers, durations, 0);
+				showPanel(null);
+			} else if (layers.equals(before) && open != null) {
+				timelineSeekBar.setLayers(layers, durations, currentLayer);
+				transformPanel.setClip(open);
+				refreshEffect();
+			} else {
+				int same = layers.indexOf(open);
+				selectLayer(same >= 0 ? same : Math.min(currentLayer, layers.size() - 1));
+			}
+		} catch (Exception e) {
+			message("Não foi possível voltar essa edição.");
+		}
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		handler.post(recorder);
+	}
+
 	@Override
 	protected void onPause() {
+		handler.removeCallbacks(recorder);
 		super.onPause();
 		saveProject();
+	}
+
+	@Override
+	public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+		if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+			int key = e.getKeyCode();
+			if (key == android.view.KeyEvent.KEYCODE_Z && e.isCtrlPressed()) {
+				step(e.isShiftPressed());
+				return true;
+			}
+			if (key == android.view.KeyEvent.KEYCODE_Y && e.isCtrlPressed()) {
+				step(true);
+				return true;
+			}
+			if (key == android.view.KeyEvent.KEYCODE_SPACE && videoLoaded) {
+				if (videoView.isPlaying()) pauseVideo();
+				else playVideo();
+				return true;
+			}
+			if (key == android.view.KeyEvent.KEYCODE_DPAD_LEFT && videoLoaded) {
+				jump(Math.max(0, savedPosition - 1000));
+				return true;
+			}
+			if (key == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && videoLoaded) {
+				jump(Math.min(videoDuration, savedPosition + 1000));
+				return true;
+			}
+			if (key == android.view.KeyEvent.KEYCODE_FORWARD_DEL) {
+				removeLayer();
+				return true;
+			}
+		}
+		return super.dispatchKeyEvent(e);
 	}
 
 	private int dp(float value) {
@@ -255,8 +366,8 @@ public class EditorActivity extends EditorBase {
 		});
 		TextView first = tool("|‹", v -> jump(0));
 		TextView last = tool("›|", v -> jump(videoDuration));
-		for (TextView t : new TextView[]{soon("↶"), soon("↷"), first, playButton,
-				last, soon("≋"), tool("⛶", v -> showFormatDialog())}) {
+		for (TextView t : new TextView[]{tool("↶", v -> step(false)), tool("↷", v -> step(true)), first, playButton,
+				last, tool("⛶", v -> showFormatDialog())}) {
 			t.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
 			transport.addView(t, cell(0, -1, 1));
 		}
@@ -310,11 +421,9 @@ public class EditorActivity extends EditorBase {
 				tool("🔇\nMudo", v -> toggleMute()));
 		addRow(panel,
 				tool("◑\nCor e preenchimento", v -> adjust(AdjustPanel.FILL)),
-				soon("▣\nBorda e sombra"),
 				tool("≋\nOpacidade", v -> adjust(AdjustPanel.OPACITY)));
 		addRow(panel,
 				tool("✥\nMover e transformar", v -> openTransform()),
-				soon("◇\nEditar forma"),
 				libraryButton = tool("Biblioteca", v -> openPinterestLibrary()),
 				tool("✳\nEfeitos", v -> showEffects()));
 		root.addView(panel, cell(-1, -2, 0));
