@@ -42,8 +42,11 @@ final class Fx {
             + "   u = 0.5 + float2(cos(a), sin(a)) * r; }"
             + " if (k == 18) u = abs(mod(c * max(0.1, 1.0 + s * 2.0) + 1.5, 2.0) - 1.0);"
             + " if (k == 19) u = 0.5 + c * (1.0 - min(abs(s), 1.0) * 0.1) + float2(sin(t * 37.0 + seed) + sin(t * 23.0), cos(t * 31.0 + seed)) * 0.02 * s;"
-            + " if (k == 20) { half4 o = half4(0.0); for (int i = 0; i < 16; i++) { float q = float(i) / 15.0 - 0.5; q *= abs(q) * 2.0;"
-            + "   o += at(u + (float2(cos(seed), sin(seed)) * 0.12 + c * 0.1 * sin(t * 3.0)) * q * s); } return o / 16.0; }"
+            + " if (k == 20) { half4 o = half4(0.0); float w = cos(t * 3.0 + seed); float a0 = 0.25 * w;"
+            + "   for (int i = 0; i < 24; i++) { float q = float(i) / 23.0 - 0.5; q *= 0.5 + abs(q);"
+            + "   float a = (a0 + q * 0.35) * s; float z = max(0.2, 1.0 + (0.12 * abs(w) + q * 0.22) * s);"
+            + "   float2 d = c * res / z; d = float2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a));"
+            + "   o += at(abs(mod(0.5 + d / res + 1.0, 2.0) - 1.0)); } return o / 24.0; }"
             + " half4 h = at(u); float g = dot(h.rgb, half3(0.299, 0.587, 0.114)); float m = min(s, 1.0);"
             + " if (k == 10) h.rgb = mix(h.rgb, 1.0 - h.rgb, m);"
             + " if (k == 11) h.rgb = mix(h.rgb, half3(g), m);"
@@ -67,15 +70,19 @@ final class Fx {
     }
 
     static RenderEffect ae(AeEffects.Effect e, float w, float h, float t, float s, float seed) {
+        return ae(AeEffects.source(e), w, h, t, s, seed);
+    }
+
+    static RenderEffect ae(String source, float w, float h, float t, float s, float seed) {
         try {
-            RuntimeShader shader = new RuntimeShader(AeEffects.source(e));
+            RuntimeShader shader = new RuntimeShader(source);
             shader.setFloatUniform("res", w, h);
             shader.setFloatUniform("t", t);
             shader.setFloatUniform("s", s);
             shader.setFloatUniform("seed", seed);
             return RenderEffect.createRuntimeShaderEffect(shader, "content");
         } catch (IllegalArgumentException error) {
-            android.util.Log.w("Fx", e.name, error);
+            android.util.Log.w("Fx", error);
             return null;
         }
     }
@@ -87,13 +94,14 @@ final class Fx {
         for (Adjustments src : AdjustLayers.active(a, ms)) for (FxLayer f : src.fx) {
             int k = java.util.Arrays.asList(NAMES).indexOf(f.label());
             AeEffects.Effect ae = k < 0 ? f.effect() : null;
-            if (!f.type.startsWith(FxLayer.SHADER) || (k < 0 && ae == null)) continue;
+            String combo = k < 0 && ae == null ? ComboFx.source(f.label()) : null;
+            if (!f.type.startsWith(FxLayer.SHADER) || (k < 0 && ae == null && combo == null)) continue;
             int at = AdjustLayers.local(src, a, ms);
             float[] v = params(f, at);
             if (v[0] == 0) continue;
             key.append(f.label()).append(' ').append(ms).append(' ').append(java.util.Arrays.toString(v)).append(view.getWidth());
             RenderEffect next = k >= 0 ? effect(k, view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2])
-                    : ae(ae, view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2]);
+                    : ae(combo != null ? combo : AeEffects.source(ae), view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2]);
             if (next == null) continue;
             chain = chain == null ? next : RenderEffect.createChainEffect(next, chain);
         }
