@@ -107,8 +107,18 @@ public class TransformPanel extends LinearLayout {
                 .put("base", ProjectSession.array(t.base)).put("keys", keys);
     }
 
+    /** Zera os valores, mas mantém a curva escolhida. */
+    static void clear(String key) {
+        Track t = tracks.get(key);
+        if (t == null) return;
+        t.keys.clear();
+        System.arraycopy(new float[]{0, 0, 1, 0}, 0, t.base, 0, 4);
+    }
+
     static void load(String key, org.json.JSONObject data) throws Exception {
-        Track t = new Track();
+        Track t = tracks.get(key);
+        if (t == null) t = new Track();
+        t.keys.clear();
         read(data.getJSONArray("base"), t.base);
         org.json.JSONObject keys = data.getJSONObject("keys");
         java.util.Iterator<String> times = keys.keys();
