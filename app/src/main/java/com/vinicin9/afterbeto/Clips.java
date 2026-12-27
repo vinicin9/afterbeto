@@ -15,6 +15,7 @@ public class Clips {
             a.in += p;
             a.offset = Math.max(0, a.offset) + p;
             shift(a, p);
+            TransformPanel.cut(layers.get(i), layers.get(i), p, 0);
             durations.set(i, length - p);
             return true;
         }
@@ -31,6 +32,8 @@ public class Clips {
             b.in = a.in + p;
             b.out = a.in + length;
             b.offset = Math.max(0, a.offset) + p;
+            b.motion = a.motion;
+            TransformPanel.cut(layers.get(i), key, p, 1);
             layers.add(i + 1, key);
             durations.add(i + 1, length - p);
         }
