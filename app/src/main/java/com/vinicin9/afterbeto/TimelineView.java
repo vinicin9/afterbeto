@@ -1,4 +1,3 @@
-
 package com.vinicin9.afterbeto;
 
 import android.content.Context;
@@ -32,7 +31,7 @@ public class TimelineView extends View {
     private final Runnable hold = () -> {
         edge = -1;
         picked = true;
-        selected = dragRow;
+        selected = this.dragRow;
         performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         invalidate();
     };
