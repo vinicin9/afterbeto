@@ -74,6 +74,24 @@ public class Icons extends Drawable {
         }
     }
 
+    static void flash(View v, boolean down) {
+        v.getOverlay().clear();
+        if (down) {
+            GradientDrawable light = new GradientDrawable();
+            light.setColor(0x40FFFFFF);
+            light.setCornerRadius(14 * v.getResources().getDisplayMetrics().density);
+            light.setBounds(0, 0, v.getWidth(), v.getHeight());
+            v.getOverlay().add(light);
+        }
+    }
+
+    static void press(View view) {
+        view.setOnTouchListener((v, e) -> {
+            flash(v, e.getAction() == MotionEvent.ACTION_DOWN || e.getAction() == MotionEvent.ACTION_MOVE);
+            return false;
+        });
+    }
+
     public static void apply(View view) {
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
@@ -83,6 +101,7 @@ public class Icons extends Drawable {
             view.setOnTouchListener((v, e) -> {
                 boolean down = e.getAction() == MotionEvent.ACTION_DOWN
                         || e.getAction() == MotionEvent.ACTION_MOVE;
+                flash(v, down);
                 v.animate().scaleX(down ? 0.9f : 1).scaleY(down ? 0.9f : 1).setDuration(120);
                 return false;
             });
