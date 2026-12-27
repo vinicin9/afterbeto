@@ -26,6 +26,9 @@ public class TimelineView extends View {
     private final List<Adjustments> clips = new ArrayList<>();
 
     private int time;
+    private Adjustments adj;
+    private boolean resizing;
+    private int adjStart;
     private float zoom = 1, pinch;
     private boolean pinched;
     private final Runnable hold = () -> {
@@ -65,7 +68,7 @@ public class TimelineView extends View {
         super(context);
         this.listener = listener;
         density = context.getResources().getDisplayMetrics().density;
-        setBackgroundColor(Color.rgb(12, 12, 24));
+        setBackgroundColor(Color.TRANSPARENT);
     }
 
     public void setLayers(
@@ -128,7 +131,7 @@ public class TimelineView extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int rows = Math.max(4, durations.size());
+        int rows = Math.max(4, durations.size() + AdjustLayers.LIST.size());
 
         setMeasuredDimension(
                 MeasureSpec.getSize(widthSpec),
@@ -252,6 +255,21 @@ public class TimelineView extends View {
             );
         }
 
+        for (int j = 0; j < AdjustLayers.LIST.size(); j++) {
+            Adjustments a = AdjustLayers.LIST.get(j);
+            float top = dp(26 + (durations.size() + j) * 56);
+            float start = zero + a.offset * pixelsPerMs();
+            float end = start + a.out * pixelsPerMs();
+            paint.setColor(a.off ? Color.rgb(70, 70, 85) : Color.rgb(110, 75, 190));
+            canvas.drawRoundRect(start, top, end, top + dp(50), dp(5), dp(5), paint);
+            paint.setColor(Color.WHITE);
+            canvas.drawRect(end - dp(6), top + dp(12), end - dp(3), top + dp(38), paint);
+            canvas.drawText(a.name, Math.max(start, 0) + dp(8), top + dp(20), paint);
+            paint.setColor(Color.rgb(245, 197, 66));
+            for (FxLayer f : a.fx) for (int key : f.keys.keySet())
+                canvas.drawCircle(start + key * pixelsPerMs(), top + dp(36), dp(7), paint);
+        }
+
         // Linha indicadora da posição atual.
         paint.setColor(Color.rgb(255, 65, 45));
 
@@ -284,6 +302,42 @@ public class TimelineView extends View {
         if (action == MotionEvent.ACTION_DOWN) { pinched = false; pinch = 0; }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) removeCallbacks(hold);
         if (pinched) return true;
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            adj = null;
+            int j = (int) Math.floor((event.getY() - dp(26)) / dp(56)) - clips.size();
+            if (j >= 0 && j < AdjustLayers.LIST.size()) {
+                Adjustments a = AdjustLayers.LIST.get(j);
+                float left = getWidth() / 2f + (a.offset - time) * pixelsPerMs();
+                float right = left + a.out * pixelsPerMs();
+                if (event.getX() >= left && event.getX() <= right) {
+                    adj = a;
+                    downX = event.getX();
+                    dragging = false;
+                    resizing = right - downX < dp(28);
+                    adjStart = resizing ? a.out : a.offset;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
+            }
+        }
+        if (adj != null) {
+            float moved = event.getX() - downX;
+            if (action == MotionEvent.ACTION_MOVE && (dragging || Math.abs(moved) > dp(8))) {
+                dragging = true;
+                int value = adjStart + (int) (moved / pixelsPerMs());
+                if (resizing) adj.out = Math.max(200, value);
+                else adj.offset = Math.max(0, value);
+                invalidate();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (!dragging && action == MotionEvent.ACTION_UP)
+                    AdjustLayers.menu((EditorBase) getContext(), adj);
+                else ((EditorBase) getContext()).refreshEffect();
+                dragging = false;
+                adj = null;
+            }
+            return true;
+        }
 
         if (action == MotionEvent.ACTION_DOWN) {
 
