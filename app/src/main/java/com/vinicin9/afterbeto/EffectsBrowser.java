@@ -53,6 +53,7 @@ public class EffectsBrowser {
             count++;
         }
         found.add("Distorção");
+        found.add("Estilizar");
         categories.addAll(found);
 
         LinearLayout root = new LinearLayout(activity);
@@ -140,7 +141,7 @@ public class EffectsBrowser {
             tiles.add(card);
         }
         for (int i = 0; i < Fx.NAMES.length; i++) {
-            if (!(category.equals("Todos") || category.equals("Distorção"))
+            if (!(category.equals("Todos") || category.equals(i < 10 ? "Distorção" : "Estilizar"))
                     || !Fx.NAMES[i].toLowerCase().contains(query)) continue;
             final int index = i;
             android.widget.FrameLayout card = new android.widget.FrameLayout(activity);
