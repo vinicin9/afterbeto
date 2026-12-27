@@ -311,11 +311,6 @@ side.addView(tool("◩", v -> showFormatDialog()), cell(-1, 0, 1));
 side.addView(tool("▦", v -> grid.setVisibility(
 grid.getVisibility() == View.GONE ? View.VISIBLE : View.GONE)),
 cell(-1, 0, 1));
-side.addView(tool("◆", v -> showEffects()), cell(-1, 0, 1));
-TextView add = tool("+", v -> openVideoPicker());
-add.setTextSize(28);
-add.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
-side.addView(add, cell(-1, 0, 1));
 middle.addView(side, cell(48, -1, 0));
 boolean landscape = getResources().getConfiguration().orientation
 == Configuration.ORIENTATION_LANDSCAPE;
