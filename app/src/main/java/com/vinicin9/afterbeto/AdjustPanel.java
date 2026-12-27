@@ -183,6 +183,7 @@ public class AdjustPanel {
         dialog.show();
         Window window = dialog.getWindow();
         window.setGravity(Gravity.BOTTOM);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(28, 30, 44)));
         window.setWindowAnimations(android.R.style.Animation_InputMethod);
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
