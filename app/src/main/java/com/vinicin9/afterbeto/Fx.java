@@ -59,32 +59,55 @@ final class Fx {
             + " if (k == 17) h.rgb = mix(h.rgb, half3(step(0.5, g)), m);"
             + " return h; }";
 
-    private static RenderEffect effect(int k, float w, float h, float t, float s, float seed) {
-        RuntimeShader shader = new RuntimeShader(SHADER);
+    private static RenderEffect effect(int k, float w, float h, float t, float s, float seed, float amount) {
+        RuntimeShader shader = new RuntimeShader(mixed(SHADER));
         shader.setFloatUniform("res", w, h);
         shader.setFloatUniform("t", t);
         shader.setFloatUniform("s", s);
         shader.setFloatUniform("seed", seed);
+            shader.setFloatUniform("amount", amount);
         shader.setIntUniform("k", k);
         return RenderEffect.createRuntimeShaderEffect(shader, "content");
     }
 
     static RenderEffect ae(AeEffects.Effect e, float w, float h, float t, float s, float seed) {
-        return ae(AeEffects.source(e), w, h, t, s, seed);
+        return ae(AeEffects.source(e), w, h, t, s, seed, 1);
     }
 
-    static RenderEffect ae(String source, float w, float h, float t, float s, float seed) {
+    static RenderEffect ae(String source, float w, float h, float t, float s, float seed, float amount) {
         try {
-            RuntimeShader shader = new RuntimeShader(source);
+            RuntimeShader shader = new RuntimeShader(mixed(source));
             shader.setFloatUniform("res", w, h);
             shader.setFloatUniform("t", t);
             shader.setFloatUniform("s", s);
             shader.setFloatUniform("seed", seed);
+            shader.setFloatUniform("amount", amount);
             return RenderEffect.createRuntimeShaderEffect(shader, "content");
         } catch (IllegalArgumentException error) {
             android.util.Log.w("Fx", error);
             return null;
         }
+    }
+
+    private static String mixed(String source) {
+        return source.replace("half4 main(float2 p)", "half4 fx(float2 p)")
+                + "uniform float amount; half4 main(float2 p) { return mix(content.eval(p), fx(p), amount); }";
+    }
+
+    static RenderEffect blur(float w, float h, float[] a, float[] b, float[] now) {
+        RuntimeShader s = new RuntimeShader("uniform shader content; uniform float2 res; uniform float4 a;"
+                + "uniform float4 b; uniform float2 pv; half4 main(float2 p) { half4 o = half4(0.0);"
+                + "for (int i = 0; i < 32; i++) { float4 m = mix(a, b, float(i) / 31.0);"
+                + "float2 d = p - (pv + m.zw) * res; float r = -m.y * 0.0174533;"
+                + "d = float2(d.x * cos(r) - d.y * sin(r), d.x * sin(r) + d.y * cos(r));"
+                + "float2 q = d * max(0.05, m.x) + pv * res;"
+                + "if (q.x >= 0.0 && q.y >= 0.0 && q.x <= res.x && q.y <= res.y) o += content.eval(q); }"
+                + "o /= 32.0; return half4(o.rgb, 1.0); }");
+        s.setFloatUniform("res", w, h);
+        s.setFloatUniform("a", a[0], a[1], a[2], a[3]);
+        s.setFloatUniform("b", b[0], b[1], b[2], b[3]);
+        s.setFloatUniform("pv", now[4], now[5]);
+        return RenderEffect.createRuntimeShaderEffect(s, "content");
     }
 
     static void distort(View view, Adjustments a, int ms) {
@@ -98,10 +121,21 @@ final class Fx {
             if (!f.type.startsWith(FxLayer.SHADER) || (k < 0 && ae == null && combo == null)) continue;
             int at = AdjustLayers.local(src, a, ms);
             float[] v = params(f, at);
-            if (v[0] == 0) continue;
+            if (f.blur()) {
+                int open = (int) (40 * Math.abs(v[6]));
+                float[] from = params(f, at - open), to = params(f, at + open);
+                if (from[0] == 1 && to[0] == 1 && from[1] == 0 && to[1] == 0 && from[2] == 0 && to[2] == 0
+                        && from[3] == 0 && to[3] == 0) continue;
+                key.append("blur").append(java.util.Arrays.toString(from)).append(java.util.Arrays.toString(to))
+                        .append(view.getWidth());
+                RenderEffect next = blur(view.getWidth(), view.getHeight(), from, to, v);
+                chain = chain == null ? next : RenderEffect.createChainEffect(next, chain);
+                continue;
+            }
+            if (v[0] == 0 || v[4] == 0) continue;
             key.append(f.label()).append(' ').append(ms).append(' ').append(java.util.Arrays.toString(v)).append(view.getWidth());
-            RenderEffect next = k >= 0 ? effect(k, view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2])
-                    : ae(combo != null ? combo : AeEffects.source(ae), view.getWidth(), view.getHeight(), at / 1000f * v[1], v[0], v[2]);
+            RenderEffect next = k >= 0 ? effect(k, view.getWidth(), view.getHeight(), (at / 1000f * v[1] + v[3]), v[0], v[2], v[4])
+                    : ae(combo != null ? combo : AeEffects.source(ae), view.getWidth(), view.getHeight(), (at / 1000f * v[1] + v[3]), v[0], v[2], v[4]);
             if (next == null) continue;
             chain = chain == null ? next : RenderEffect.createChainEffect(next, chain);
         }
@@ -114,7 +148,7 @@ final class Fx {
     static void thumb(View view, int k) {
         if (Build.VERSION.SDK_INT < 33) return;
         view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r > l && b > t) v.setRenderEffect(effect(k, r - l, b - t, 0.4f, 1.2f, 2));
+            if (r > l && b > t) v.setRenderEffect(effect(k, r - l, b - t, 0.4f, 1.2f, 2, 1));
         });
     }
 
@@ -144,7 +178,7 @@ final class Fx {
     static void migrate(Adjustments a) {
         if (a.motion != null) a.fx.add(new FxLayer(FxLayer.MOTION + a.motion));
         if (a.dist >= 0) a.fx.add(new FxLayer(FxLayer.SHADER + NAMES[a.dist]));
-        for (FxLayer f : a.fx) { f.force = a.force; f.rate = a.rate; }
+        for (FxLayer f : a.fx) { f.p[0] = a.force; f.p[1] = a.rate; }
         a.motion = null;
         a.dist = -1;
     }
@@ -208,14 +242,14 @@ final class Fx {
 
     /** {força, velocidade, seed} no instante ms, interpolando os keyframes. */
     static float[] params(FxLayer a, int ms) {
-        float[] base = {a.force, a.rate, a.seed};
-        if (a.keys.isEmpty()) return base;
+        if (a.keys.isEmpty()) return a.p.clone();
         java.util.Map.Entry<Integer, float[]> x = a.keys.floorEntry(ms), y = a.keys.ceilingEntry(ms);
         if (x == null) return y.getValue().clone();
         if (y == null || x.getKey().equals(y.getKey())) return x.getValue().clone();
         float t = Adjustments.ease(a.curve, (ms - x.getKey()) / (float) (y.getKey() - x.getKey()));
-        for (int i = 0; i < 3; i++) base[i] = x.getValue()[i] + (y.getValue()[i] - x.getValue()[i]) * t;
-        return base;
+        float[] out = a.p.clone();
+        for (int i = 0; i < out.length; i++) out[i] = x.getValue()[i] + (y.getValue()[i] - x.getValue()[i]) * t;
+        return out;
     }
 
     static void cut(Adjustments from, Adjustments to, int p) {
@@ -277,8 +311,7 @@ final class Fx {
             JSONObject keys = new JSONObject();
             for (java.util.Map.Entry<Integer, float[]> e : f.keys.entrySet())
                 keys.put(String.valueOf(e.getKey()), ProjectSession.array(e.getValue()));
-            list.put(new JSONObject().put("type", f.type).put("force", f.force).put("rate", f.rate)
-                    .put("seed", f.seed).put("keys", keys).put("curve", ProjectSession.array(f.curve)));
+            list.put(new JSONObject().put("type", f.type).put("p", ProjectSession.array(f.p)).put("keys", keys).put("curve", ProjectSession.array(f.curve)));
         }
         o.put("fx", list);
     }
@@ -295,14 +328,18 @@ final class Fx {
         for (int n = 0; list != null && n < list.length(); n++) {
             JSONObject j = list.optJSONObject(n);
             FxLayer f = new FxLayer(j.optString("type"));
-            f.force = (float) j.optDouble("force", 0);
-            f.rate = (float) j.optDouble("rate", 0);
-            f.seed = (float) j.optDouble("seed", 0);
+            org.json.JSONArray p = j.optJSONArray("p");
+            String[] old = {"force", "rate", "seed"};
+            for (int i = 0; i < f.p.length; i++)
+                if (p != null) f.p[i] = (float) p.optDouble(i, f.p[i]);
+                else if (i < 3 && j.has(old[i])) f.p[i] = (float) j.optDouble(old[i]);
             JSONObject keys = j.optJSONObject("keys");
             for (java.util.Iterator<String> it = keys == null ? null : keys.keys(); it != null && it.hasNext(); ) {
                 String time = it.next();
                 org.json.JSONArray v = keys.optJSONArray(time);
-                f.keys.put(Integer.parseInt(time), new float[]{(float) v.optDouble(0), (float) v.optDouble(1), (float) v.optDouble(2)});
+                float[] key = f.p.clone();
+                for (int i = 0; i < key.length; i++) key[i] = (float) v.optDouble(i, key[i]);
+                f.keys.put(Integer.parseInt(time), key);
             }
             org.json.JSONArray c = j.optJSONArray("curve");
             for (int i = 0; c != null && i < 4; i++) f.curve[i] = (float) c.optDouble(i);
