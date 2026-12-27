@@ -96,6 +96,7 @@ public class TimelineView extends View {
             clips.add(clip);
         }
 
+        AdjustLayers.CLIPS = clips;
         durations = new ArrayList<>(values);
         selected = current;
 
@@ -119,6 +120,32 @@ public class TimelineView extends View {
         return index < clips.size()
                 ? Math.max(0, clips.get(index).offset)
                 : 0;
+    }
+
+    /** Linha da tela do clipe i: as camadas de ajuste acima dele empurram para baixo. */
+    private int visual(int i) {
+        int rows = i;
+        for (Adjustments a : AdjustLayers.LIST) if (Math.min(a.row, clips.size()) <= i) rows++;
+        return rows;
+    }
+
+    private int visual(Adjustments adjust) {
+        int mine = Math.min(adjust.row, clips.size()), rows = mine;
+        int at = AdjustLayers.LIST.indexOf(adjust);
+        for (int j = 0; j < AdjustLayers.LIST.size(); j++) {
+            int other = Math.min(AdjustLayers.LIST.get(j).row, clips.size());
+            if (other < mine || (other == mine && j < at)) rows++;
+        }
+        return rows;
+    }
+
+    private int rowAt(float y) {
+        return (int) Math.floor((y - dp(26)) / dp(56));
+    }
+
+    private int clipAt(float y) {
+        for (int i = 0; i < clips.size(); i++) if (visual(i) == rowAt(y)) return i;
+        return -1;
     }
 
     private float dp(float value) {
@@ -173,7 +200,7 @@ public class TimelineView extends View {
 
         for (int i = 0; i < durations.size(); i++) {
 
-            float top = dp(26 + i * 56);
+            float top = dp(26 + visual(i) * 56);
 
             float start = zero
                     + offset(i) * pixelsPerMs();
@@ -257,7 +284,7 @@ public class TimelineView extends View {
 
         for (int j = 0; j < AdjustLayers.LIST.size(); j++) {
             Adjustments a = AdjustLayers.LIST.get(j);
-            float top = dp(26 + (durations.size() + j) * 56);
+            float top = dp(26 + visual(a) * 56);
             float start = zero + a.offset * pixelsPerMs();
             float end = start + a.out * pixelsPerMs();
             paint.setColor(a.off ? Color.rgb(70, 70, 85) : Color.rgb(110, 75, 190));
@@ -305,14 +332,14 @@ public class TimelineView extends View {
 
         if (action == MotionEvent.ACTION_DOWN) {
             adj = null;
-            int j = (int) Math.floor((event.getY() - dp(26)) / dp(56)) - clips.size();
-            if (j >= 0 && j < AdjustLayers.LIST.size()) {
-                Adjustments a = AdjustLayers.LIST.get(j);
+            for (Adjustments a : AdjustLayers.LIST) {
+                if (visual(a) != rowAt(event.getY())) continue;
                 float left = getWidth() / 2f + (a.offset - time) * pixelsPerMs();
                 float right = left + a.out * pixelsPerMs();
                 if (event.getX() >= left && event.getX() <= right) {
                     adj = a;
                     downX = event.getX();
+                    downY = event.getY();
                     dragging = false;
                     resizing = right - downX < dp(28);
                     adjStart = resizing ? a.out : a.offset;
@@ -323,11 +350,20 @@ public class TimelineView extends View {
         }
         if (adj != null) {
             float moved = event.getX() - downX;
-            if (action == MotionEvent.ACTION_MOVE && (dragging || Math.abs(moved) > dp(8))) {
+            if (action == MotionEvent.ACTION_MOVE && (dragging || Math.abs(moved) > dp(8)
+                    || Math.abs(event.getY() - downY) > dp(16))) {
                 dragging = true;
                 int value = adjStart + (int) (moved / pixelsPerMs());
                 if (resizing) adj.out = Math.max(200, value);
-                else adj.offset = Math.max(0, value);
+                else {
+                    adj.offset = Math.max(0, value);
+                    int wanted = rowAt(event.getY()), best = adj.row, gap = Integer.MAX_VALUE;
+                    for (int r = 0; r <= clips.size(); r++) {
+                        adj.row = r;
+                        if (Math.abs(visual(adj) - wanted) < gap) { gap = Math.abs(visual(adj) - wanted); best = r; }
+                    }
+                    adj.row = best;
+                }
                 invalidate();
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 if (!dragging && action == MotionEvent.ACTION_UP)
@@ -353,9 +389,7 @@ public class TimelineView extends View {
             edge = -1;
             trim = 0;
 
-            int row = (int) Math.floor(
-                    (downY - dp(26)) / dp(56)
-            );
+            int row = clipAt(downY);
 
             if (row >= 0 && row < clips.size()) {
 
@@ -401,13 +435,13 @@ public class TimelineView extends View {
 
             // Arrastar o clipe selecionado para cima ou para baixo troca a camada.
             if (picked && dragRow >= 0 && dragRow == selected && edge < 0) {
-                int target = dragRow + Math.round((event.getY() - downY) / dp(56));
+                int target = clipAt(event.getY());
+                if (target < 0) target = dragRow;
                 if (target != dragRow && target >= 0 && target < clips.size()) {
                     java.util.Collections.swap(uriList, dragRow, target);
                     java.util.Collections.swap(valueList, dragRow, target);
                     java.util.Collections.swap(durations, dragRow, target);
                     java.util.Collections.swap(clips, dragRow, target);
-                    downY += (target - dragRow) * dp(56);
                     dragRow = selected = target;
                     reordered = dragging = true;
                 }
