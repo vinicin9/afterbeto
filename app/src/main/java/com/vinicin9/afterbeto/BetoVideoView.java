@@ -12,7 +12,8 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
     private MediaPlayer player;
     private Surface surface;
     private Uri uri;
-    private boolean prepared;
+    private boolean prepared, pending;
+    private float shownRatio;
     private MediaPlayer.OnPreparedListener preparedListener;
     private MediaPlayer.OnCompletionListener completionListener;
     private MediaPlayer.OnErrorListener errorListener;
@@ -55,7 +56,8 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
             player.setSurface(surface);
             player.setOnPreparedListener(mp -> {
                 prepared = true;
-                requestLayout();
+                pending = true;
+                adjustments.source = mp.getDuration();
                 if (preparedListener != null) preparedListener.onPrepared(mp);
             });
             player.setOnCompletionListener(completionListener);
@@ -120,13 +122,9 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
-        if (prepared && player.getVideoWidth() > 0 && player.getVideoHeight() > 0) {
-            float ratio = player.getVideoWidth() / (float) player.getVideoHeight();
-            if (width / ratio > height) {
-                width = Math.round(height * ratio);
-            } else {
-                height = Math.round(width / ratio);
-            }
+        if (shownRatio > 0) {
+            if (width / shownRatio > height) width = Math.round(height * shownRatio);
+            else height = Math.round(width / shownRatio);
         }
         setMeasuredDimension(width, height);
     }
@@ -158,5 +156,13 @@ public class BetoVideoView extends TextureView implements TextureView.SurfaceTex
     }
 
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { }
-    @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { }
+    @Override
+    public void onSurfaceTextureUpdated(SurfaceTexture t) {
+        // Só muda o tamanho quando o quadro do novo clipe já está na tela.
+        if (pending && prepared && player.getVideoHeight() > 0) {
+            pending = false;
+            shownRatio = player.getVideoWidth() / (float) player.getVideoHeight();
+            requestLayout();
+        }
+    }
 }
