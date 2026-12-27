@@ -44,7 +44,8 @@ final class AdjustLayers {
         Adjustments a = new Adjustments();
         a.name = "Ajuste " + (LIST.size() + 1);
         a.offset = Math.max(0, e.videoView.adjustments.offset) + e.videoView.getCurrentPosition();
-        a.out = 3000;
+        a.out = e.videoView.getDuration() > 0 ? e.videoView.getDuration() : 3000;
+        a.offset = Math.max(0, e.videoView.adjustments.offset);
         LIST.add(a);
         changed(e);
         select(e, a);
@@ -74,6 +75,24 @@ final class AdjustLayers {
         tool(e, "✦ Efeito", () -> browse(e, a));
         tool(e, "◆ Keyframe", () -> keyframe(e, a));
         for (FxLayer f : a.fx) tool(e, "⚙ " + f.label(), () -> effect(e, a, f));
+        tool(e, "✂ Dividir", () -> {
+            int at = Math.max(0, e.videoView.adjustments.offset) + e.videoView.getCurrentPosition() - a.offset;
+            if (at < 200 || at > a.out - 200) {
+                e.message("Coloque a linha do tempo dentro da camada.");
+                return;
+            }
+            Adjustments b = new Adjustments();
+            b.name = a.name;
+            b.offset = a.offset + at;
+            b.out = a.out - at;
+            b.row = a.row;
+            b.off = a.off;
+            for (FxLayer f : a.fx) b.fx.add(f.copy(at));
+            a.out = at;
+            LIST.add(b);
+            changed(e);
+            select(e, b);
+        });
         tool(e, "Duplicar", () -> {
             Adjustments b = new Adjustments();
             b.name = a.name + " (cópia)";
