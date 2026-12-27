@@ -12,6 +12,8 @@ import org.json.JSONObject;
 final class AdjustLayers {
     static final List<Adjustments> LIST = new ArrayList<>();
     static List<Adjustments> CLIPS = new ArrayList<>();
+    static Adjustments selected;
+    static android.widget.LinearLayout strip;
 
     /** O próprio clipe e as camadas de ajuste ativas neste instante, na ordem de aplicação. */
     static List<Adjustments> active(Adjustments clip, int ms) {
@@ -45,7 +47,7 @@ final class AdjustLayers {
         a.out = 3000;
         LIST.add(a);
         changed(e);
-        menu(e, a);
+        select(e, a);
     }
 
     private static void changed(EditorBase e) {
@@ -58,40 +60,75 @@ final class AdjustLayers {
         return new AlertDialog.Builder(e, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title);
     }
 
-    static void menu(EditorBase e, Adjustments a) {
-        List<String> items = new ArrayList<>();
-        items.add("+ Adicionar efeito");
-        items.add("Renomear");
-        items.add("Duplicar");
-        items.add(a.off ? "Ativar" : "Desativar");
-        items.add("Excluir");
-        for (FxLayer f : a.fx) items.add("Efeito: " + f.label());
-        dialog(e, a.name).setItems(items.toArray(new String[0]), (d, i) -> {
-            if (i == 0) browse(e, a);
-            else if (i == 1) {
-                EditText input = new EditText(e);
-                input.setText(a.name);
-                dialog(e, "Nome da camada").setView(input).setPositiveButton("OK", (x, w) -> {
-                    a.name = input.getText().toString();
-                    changed(e);
-                }).show();
-            } else if (i == 2) {
-                Adjustments b = new Adjustments();
-                b.name = a.name + " (cópia)";
-                b.offset = a.offset + a.out;
-                b.out = a.out;
-                b.row = a.row;
-                for (FxLayer f : a.fx) b.fx.add(f.copy(0));
-                LIST.add(b);
+    /** Seleciona a camada (ou nenhuma, com null) e mostra as ferramentas dela. */
+    static void select(EditorBase e, Adjustments a) {
+        selected = a;
+        if (strip == null) return;
+        android.view.View normal = ((android.view.ViewGroup) strip.getParent().getParent()).getChildAt(0);
+        normal.setVisibility(a == null ? android.view.View.VISIBLE : android.view.View.GONE);
+        ((android.view.View) strip.getParent()).setVisibility(a == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        e.timelineSeekBar.invalidate();
+        if (a == null) return;
+        if (e instanceof EditorActivity) ((EditorActivity) e).showPanel(null);
+        strip.removeAllViews();
+        tool(e, "✦ Efeito", () -> browse(e, a));
+        tool(e, "◆ Keyframe", () -> keyframe(e, a));
+        for (FxLayer f : a.fx) tool(e, "⚙ " + f.label(), () -> effect(e, a, f));
+        tool(e, "Duplicar", () -> {
+            Adjustments b = new Adjustments();
+            b.name = a.name + " (cópia)";
+            b.offset = a.offset + a.out;
+            b.out = a.out;
+            b.row = a.row;
+            for (FxLayer f : a.fx) b.fx.add(f.copy(0));
+            LIST.add(b);
+            changed(e);
+            select(e, b);
+        });
+        tool(e, "Renomear", () -> {
+            EditText input = new EditText(e);
+            input.setText(a.name);
+            dialog(e, "Nome da camada").setView(input).setPositiveButton("OK", (x, w) -> {
+                a.name = input.getText().toString();
                 changed(e);
-            } else if (i == 3) {
-                a.off = !a.off;
-                changed(e);
-            } else if (i == 4) {
-                LIST.remove(a);
-                changed(e);
-            } else effect(e, a, a.fx.get(i - 5));
-        }).show();
+            }).show();
+        });
+        tool(e, a.off ? "Ativar" : "Desativar", () -> {
+            a.off = !a.off;
+            changed(e);
+            select(e, a);
+        });
+        tool(e, "Excluir", () -> {
+            LIST.remove(a);
+            select(e, null);
+            changed(e);
+        });
+        tool(e, "✕", () -> select(e, null));
+    }
+
+    private static void tool(EditorBase e, String name, Runnable action) {
+        android.widget.TextView view = new android.widget.TextView(e);
+        view.setText(name);
+        view.setTextColor(0xFFFFFFFF);
+        view.setGravity(android.view.Gravity.CENTER);
+        int pad = Math.round(14 * e.getResources().getDisplayMetrics().density);
+        view.setPadding(pad, 0, pad, 0);
+        view.setOnClickListener(v -> action.run());
+        strip.addView(view, new android.widget.LinearLayout.LayoutParams(-2, -1));
+    }
+
+    /** Cria keyframe em todos os efeitos no instante atual; se já houver, remove. */
+    private static void keyframe(EditorBase e, Adjustments a) {
+        if (a.fx.isEmpty()) {
+            e.message("Adicione um efeito primeiro.");
+            return;
+        }
+        int now = time(e, a);
+        boolean removed = false;
+        for (FxLayer f : a.fx) removed |= f.keys.keySet().removeIf(k -> Math.abs(k - now) < 100);
+        if (!removed) for (FxLayer f : a.fx) f.keys.put(now, Fx.params(f, now).clone());
+        e.message(removed ? "Keyframe removido." : "Keyframe criado.");
+        changed(e);
     }
 
     private static void effect(EditorBase e, Adjustments a, FxLayer f) {
@@ -101,9 +138,11 @@ final class AdjustLayers {
                 int at = a.fx.indexOf(f);
                 if (at > 0) java.util.Collections.swap(a.fx, at, at - 1);
                 changed(e);
+                select(e, a);
             } else {
                 a.fx.remove(f);
                 changed(e);
+                select(e, a);
             }
         }).show();
     }
@@ -113,6 +152,7 @@ final class AdjustLayers {
             FxLayer f = new FxLayer(type);
             a.fx.add(f);
             changed(e);
+            select(e, a);
             new FxPanel(e, a, f).show();
         };
         EffectsBrowser browser = new EffectsBrowser(e, p -> add.accept(FxLayer.MOTION + p.name()), preset -> { });
@@ -134,6 +174,7 @@ final class AdjustLayers {
 
     static void load(JSONArray list) throws Exception {
         LIST.clear();
+        selected = null;
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject o = list.getJSONObject(i);
             Adjustments a = new Adjustments();
