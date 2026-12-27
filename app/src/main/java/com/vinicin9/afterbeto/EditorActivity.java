@@ -40,7 +40,8 @@ public class EditorActivity extends EditorBase {
 
     private TextView formatLabel;
 
-    private LinearLayout editorToolsPanel, mediaPanel;
+    private LinearLayout editorToolsPanel;
+    private TextView libraryButton;
 
     private int projectWidth = 1920;
 
@@ -104,18 +105,18 @@ public class EditorActivity extends EditorBase {
     }
 
     private void createEditor() {
-        LinearLayout root = box(true, Color.rgb(21, 23, 31));
+        LinearLayout root = box(true, EditorSettings.color(this, EditorSettings.BG));
         root.setFitsSystemWindows(true);
 
-        LinearLayout top = box(false, Color.rgb(34, 36, 52));
+        LinearLayout top = box(false, EditorSettings.color(this, EditorSettings.PANEL));
         top.addView(tool("←", v -> finish()), cell(48, -1, 0));
         formatLabel = label("After Beto  •  " + getFormatText(), 13);
         top.addView(formatLabel, cell(0, -1, 1));
         top.addView(tool("🗑", v -> removeLayer()), cell(48, -1, 0));
-        top.addView(tool("⋯", v -> showFormatDialog()), cell(48, -1, 0));
+        top.addView(tool("⋯", v -> showMenu()), cell(48, -1, 0));
         root.addView(top, cell(-1, 48, 0));
 
-        LinearLayout middle = box(false, Color.rgb(21, 23, 31));
+        LinearLayout middle = box(false, EditorSettings.color(this, EditorSettings.BG));
         previewStage = new FrameLayout(this);
         previewFrame = new FrameLayout(this);
         previewFrame.setBackgroundColor(Color.BLACK);
@@ -158,7 +159,7 @@ public class EditorActivity extends EditorBase {
         side.addView(tool("◆", v -> showEffects()), cell(-1, 0, 1));
         TextView add = tool("+", v -> openVideoPicker());
         add.setTextSize(28);
-        add.setTextColor(Color.rgb(255, 200, 50));
+        add.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
         side.addView(add, cell(-1, 0, 1));
         middle.addView(side, cell(48, -1, 0));
 
@@ -181,7 +182,7 @@ public class EditorActivity extends EditorBase {
         TextView last = tool("›|", v -> jump(videoDuration));
         for (TextView t : new TextView[]{soon("↶"), soon("↷"), first, playButton,
                 last, soon("≋"), tool("⛶", v -> showFormatDialog())}) {
-            t.setTextColor(Color.rgb(255, 200, 50));
+            t.setTextColor(EditorSettings.color(this, EditorSettings.ACCENT));
             transport.addView(t, cell(0, -1, 1));
         }
         root.addView(transport, cell(-1, 44, 0));
@@ -208,7 +209,7 @@ public class EditorActivity extends EditorBase {
             public void onSelect(int layer) {
                 // Toque no vazio: tira a seleção sem mexer na reprodução.
                 if (layer < 0) {
-                    showPanel(mediaPanel);
+                    showPanel(null);
                     return;
                 }
                 showPanel(editorToolsPanel);
@@ -223,7 +224,7 @@ public class EditorActivity extends EditorBase {
         root.addView(timeline, cell(-1, -2, 0));
 
         // Painel inferior de ferramentas.
-        editorToolsPanel = box(true, Color.rgb(34, 36, 52));
+        editorToolsPanel = box(true, EditorSettings.color(this, EditorSettings.PANEL));
         editorToolsPanel.setPadding(dp(5), dp(5), dp(5), dp(5));
         LinearLayout panel = editorToolsPanel;
         addRow(panel,
@@ -239,22 +240,20 @@ public class EditorActivity extends EditorBase {
         addRow(panel,
                 tool("✥\nMover e transformar", v -> openTransform()),
                 soon("◇\nEditar forma"),
-                tool("📌\nBiblioteca", v -> openPinterestLibrary()),
+                libraryButton = tool("Biblioteca", v -> openPinterestLibrary()),
                 tool("✳\nEfeitos", v -> showEffects()));
         root.addView(panel, cell(-1, -2, 0));
-        mediaPanel = box(true, Color.rgb(34, 36, 52));
-        mediaPanel.setPadding(dp(5), dp(5), dp(5), dp(5));
-        addRow(mediaPanel,
-                tool("🎬\nVídeo", v -> openVideoPicker()),
-                soon("🖼\nFoto"),
-                soon("📷\nCâmera"));
-        root.addView(mediaPanel, cell(-1, -2, 0));
-
         Icons.apply(root);
+        libraryButton.setTextSize(10);
+        libraryButton.setPadding(0, dp(14), 0, 0);
+        libraryButton.setCompoundDrawables(null, EditorSettings.pin(dp(22)), null, null);
         transformPanel = new TransformPanel(this, videoView,
-                () -> showPanel(editorToolsPanel));
+                () -> showPanel(editorToolsPanel),
+                () -> videoView.isPlaying() ? videoView.getCurrentPosition() : savedPosition,
+                effectOverlay);
+        transformPanel.setBackgroundColor(EditorSettings.color(this, EditorSettings.PANEL));
         root.addView(transformPanel, cell(-1, 220, 0));
-        showPanel(mediaPanel);
+        showPanel(null);
         if (landscape) {
             ScrollView page = new ScrollView(this);
             page.setFitsSystemWindows(true);
@@ -267,9 +266,20 @@ public class EditorActivity extends EditorBase {
     }
 
     private void showPanel(View panel) {
-        for (View v : new View[]{editorToolsPanel, mediaPanel, transformPanel}) {
+        for (View v : new View[]{editorToolsPanel, transformPanel}) {
             v.setVisibility(v == panel ? View.VISIBLE : View.GONE);
         }
+    }
+
+    private void showMenu() {
+        new AlertDialog.Builder(this)
+                .setItems(new String[]{"Composição (proporção)", "Configurações",
+                        "Exportar (em breve)"}, (d, i) -> {
+                    if (i == 0) showFormatDialog();
+                    else if (i == 1) EditorSettings.show(this, this::refreshEffect);
+                    else message("Exportação ainda não disponível.");
+                })
+                .show();
     }
 
     private void openTransform() {
@@ -318,7 +328,7 @@ public class EditorActivity extends EditorBase {
     private void addRow(LinearLayout panel, TextView... items) {
         LinearLayout row = box(false, Color.TRANSPARENT);
         for (TextView item : items) {
-            item.setBackground(rounded(Color.rgb(43, 46, 66)));
+            item.setBackground(rounded(EditorSettings.color(this, EditorSettings.BUTTON)));
             LinearLayout.LayoutParams params = cell(0, -1, 1);
             params.setMargins(dp(2), dp(2), dp(2), dp(2));
             row.addView(item, params);
@@ -383,7 +393,7 @@ public class EditorActivity extends EditorBase {
             currentLayer = 0;
             resetPlayer();
             timelineSeekBar.setLayers(layers, durations, 0);
-            showPanel(mediaPanel);
+            showPanel(null);
         } else {
             selectLayer(Math.min(currentLayer, layers.size() - 1));
         }
