@@ -21,6 +21,8 @@ public class CurveView extends View {
 
     public CurveView(Context context) { super(context); }
 
+    float[] points() { return c; }
+
     public void setPreset(int i) {
         System.arraycopy(CURVES[i], 0, c, 0, 4);
         invalidate();
