@@ -51,12 +51,13 @@ final class Fx {
 
     static void distort(View view, Adjustments a, int ms) {
         if (Build.VERSION.SDK_INT < 33 || view == null || view.getWidth() == 0) return;
+        float[] v = params(a, ms);
         String key = a.dist < 0 ? null
-                : a.dist + " " + ms + " " + a.force + " " + a.rate + " " + a.seed + " " + view.getWidth();
+                : a.dist + " " + ms + " " + v[0] + " " + v[1] + " " + v[2] + " " + view.getWidth();
         if (key == null ? view.getTag() == null : key.equals(view.getTag())) return;
         view.setTag(key);
         view.setRenderEffect(key == null ? null : effect(a.dist, view.getWidth(), view.getHeight(),
-                ms / 1000f * a.rate, a.force, a.seed));
+                ms / 1000f * v[1], v[0], v[2]));
     }
 
     static void thumb(View view, int k) {
@@ -67,13 +68,14 @@ final class Fx {
     }
 
     static void motion(MotionPreset p, Adjustments a, int ms, float[] m) {
-        int shift = p.category.equals("Entrada") ? 0 : (int) a.seed * 137;
-        p.at((int) (ms * a.rate) + shift, m);
-        m[0] *= a.force;
-        m[1] *= a.force;
-        m[2] = Math.max(0.05f, 1 + (m[2] - 1) * a.force);
-        m[3] *= a.force;
-        m[4] = Math.min(1, m[4] * a.force);
+        float[] v = params(a, ms);
+        int shift = p.category.equals("Entrada") ? 0 : (int) (v[2] * 137);
+        p.at((int) (ms * v[1]) + shift, m);
+        m[0] *= v[0];
+        m[1] *= v[0];
+        m[2] = Math.max(0.05f, 1 + (m[2] - 1) * v[0]);
+        m[3] *= v[0];
+        m[4] = Math.min(1, m[4] * v[0]);
     }
 
     static void browse(EditorBase editor, EffectsBrowser browser) {
@@ -88,6 +90,31 @@ final class Fx {
             }
         };
         browser.show();
+    }
+
+    /** {força, velocidade, seed} no instante ms, interpolando os keyframes. */
+    static float[] params(Adjustments a, int ms) {
+        float[] base = {a.force, a.rate, a.seed};
+        if (a.fxKeys.isEmpty()) return base;
+        java.util.Map.Entry<Integer, float[]> x = a.fxKeys.floorEntry(ms), y = a.fxKeys.ceilingEntry(ms);
+        if (x == null) return y.getValue().clone();
+        if (y == null || x.getKey().equals(y.getKey())) return x.getValue().clone();
+        float t = Adjustments.ease(a.fxCurve, (ms - x.getKey()) / (float) (y.getKey() - x.getKey()));
+        for (int i = 0; i < 3; i++) base[i] = x.getValue()[i] + (y.getValue()[i] - x.getValue()[i]) * t;
+        return base;
+    }
+
+    static void cut(Adjustments from, Adjustments to, int p) {
+        java.util.TreeMap<Integer, float[]> moved = new java.util.TreeMap<>();
+        for (java.util.Map.Entry<Integer, float[]> e : from.fxKeys.entrySet())
+            moved.put(e.getKey() - p, e.getValue().clone());
+        to.fxKeys.clear();
+        to.fxKeys.putAll(moved);
+        System.arraycopy(from.fxCurve, 0, to.fxCurve, 0, 4);
+    }
+
+    static void controls(Activity activity, Adjustments a) {
+        new FxPanel((EditorBase) activity, a).show();
     }
 
     interface Change { void set(int value); }
@@ -122,14 +149,6 @@ final class Fx {
                 android.R.style.Theme_DeviceDefault_Dialog_Alert));
     }
 
-    static void controls(Activity activity, Adjustments a) {
-        LinearLayout box = dark(activity);
-        slider(box, "Força", 200, Math.round(a.force * 100), v -> a.force = v / 100f);
-        slider(box, "Velocidade", 300, Math.round(a.rate * 100), v -> a.rate = v / 100f);
-        slider(box, "Seed", 100, Math.round(a.seed), v -> a.seed = v);
-        dialog(activity, "Ajustes do efeito", box).show();
-    }
-
     static void volume(Activity activity, Adjustments a, Runnable apply) {
         LinearLayout box = dark(activity);
         slider(box, "Volume", 100, Math.round(a.volume * 100), v -> {
@@ -145,6 +164,10 @@ final class Fx {
     static void save(JSONObject o, Adjustments a) throws Exception {
         o.put("dist", a.dist).put("force", a.force).put("rate", a.rate)
                 .put("seed", a.seed).put("volume", a.volume);
+        JSONObject keys = new JSONObject();
+        for (java.util.Map.Entry<Integer, float[]> e : a.fxKeys.entrySet())
+            keys.put(String.valueOf(e.getKey()), ProjectSession.array(e.getValue()));
+        o.put("fxKeys", keys).put("fxCurve", ProjectSession.array(a.fxCurve));
     }
 
     static void load(JSONObject o, Adjustments a) {
@@ -153,5 +176,14 @@ final class Fx {
         a.rate = (float) o.optDouble("rate", 1);
         a.seed = (float) o.optDouble("seed", 0);
         a.volume = (float) o.optDouble("volume", 1);
+        a.fxKeys.clear();
+        JSONObject keys = o.optJSONObject("fxKeys");
+        for (java.util.Iterator<String> it = keys == null ? null : keys.keys(); it != null && it.hasNext(); ) {
+            String time = it.next();
+            org.json.JSONArray n = keys.optJSONArray(time);
+            a.fxKeys.put(Integer.parseInt(time), new float[]{(float) n.optDouble(0), (float) n.optDouble(1), (float) n.optDouble(2)});
+        }
+        org.json.JSONArray c = o.optJSONArray("fxCurve");
+        for (int i = 0; c != null && i < 4; i++) a.fxCurve[i] = (float) c.optDouble(i);
     }
 }
