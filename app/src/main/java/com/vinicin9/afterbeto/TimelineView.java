@@ -214,6 +214,10 @@ public class TimelineView extends View {
                 canvas.restore();
             }
 
+            paint.setColor(Color.rgb(90, 200, 255));
+            for (int key : clips.get(i).keys.keySet())
+                canvas.drawCircle(start + key * pixelsPerMs(), top + dp(36), dp(7), paint);
+
             paint.setColor(Color.WHITE);
 
             if (picked && i == selected) {
@@ -318,7 +322,7 @@ public class TimelineView extends View {
                 }
             }
 
-            if (getParent() != null) {
+            if (getParent() != null && (dragRow >= 0 || downY < dp(24))) {
                 getParent().requestDisallowInterceptTouchEvent(true);
             }
 
