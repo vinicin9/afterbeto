@@ -23,6 +23,8 @@ public class Adjustments {
     private int lastFill;
     private float[] lastColor;
     public String motion;
+    public final TreeMap<Integer, float[]> fxKeys = new TreeMap<>();
+    public final float[] fxCurve = {0.42f, 0f, 0.58f, 1f};
     public int dist = -1;
     public float force = 1, rate = 1, seed = 0, volume = 1;
 
