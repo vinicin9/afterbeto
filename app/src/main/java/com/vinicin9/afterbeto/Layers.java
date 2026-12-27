@@ -14,12 +14,10 @@ final class Layers {
         String key = e.videoUri.toString();
         Adjustments a = Adjustments.of(key);
         String[] items = {"Selecionar todas as camadas", "Duplicar camada", "Copiar camada",
-                "Colar camada", "Colar estilo", a.locked ? "Destrancar camada" : "Trancar camada",
-                "Nova camada de ajuste"};
+                "Colar camada", "Colar estilo", a.locked ? "Destrancar camada" : "Trancar camada"};
         new AlertDialog.Builder(e, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setItems(items, (d, i) -> {
-                    if (i == 6) AdjustLayers.create(e);
-                    else if (i == 0) {
+                    if (i == 0) {
                         e.timelineSeekBar.all = true;
                         e.timelineSeekBar.invalidate();
                     } else if (i == 1) add(e, key);
