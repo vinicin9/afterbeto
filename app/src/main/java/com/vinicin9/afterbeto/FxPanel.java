@@ -212,6 +212,7 @@ final class FxPanel {
         view.setTextColor(Color.WHITE);
         view.setTextSize(text.length() < 3 ? 18 : 11);
         view.setGravity(Gravity.CENTER);
+        if (action != null) Icons.press(view);
         if (action != null) view.setOnClickListener(action);
         else {
             GradientDrawable box = new GradientDrawable();
