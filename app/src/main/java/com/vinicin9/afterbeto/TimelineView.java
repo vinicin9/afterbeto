@@ -40,6 +40,16 @@ public class TimelineView extends View {
     private float downY;
     private boolean dragging;
     private boolean picked;
+    private boolean reordered;
+    private List<String> uriList;
+    private List<Integer> valueList;
+    private final java.util.TreeSet<Integer> marks = new java.util.TreeSet<>();
+
+    private int total() {
+        int end = 0;
+        for (int i = 0; i < clips.size(); i++) end = Math.max(end, offset(i) + durations.get(i));
+        return end;
+    }
 
     public TimelineView(Context context, Listener listener) {
         super(context);
@@ -53,6 +63,8 @@ public class TimelineView extends View {
             List<Integer> values,
             int current) {
 
+        uriList = uris;
+        valueList = values;
         clips.clear();
         int end = 0;
 
@@ -123,7 +135,7 @@ public class TimelineView extends View {
 
         paint.setColor(Color.GRAY);
 
-        for (int ms = 0; ms <= time + 60000; ms += 1000) {
+        for (int ms = 0; ms <= total(); ms += 1000) {
             float x = zero + ms * pixelsPerMs();
 
             if (x >= 0 && x <= getWidth()) {
@@ -135,6 +147,13 @@ public class TimelineView extends View {
                         paint
                 );
             }
+        }
+
+        paint.setColor(Color.rgb(245, 197, 66));
+        for (int mark : marks) {
+            float x = zero + mark * pixelsPerMs();
+            canvas.drawCircle(x, dp(5), dp(4), paint);
+            canvas.drawRect(x - 1, dp(5), x + 1, getHeight(), paint);
         }
 
         paint.setTextSize(dp(11));
@@ -243,6 +262,7 @@ public class TimelineView extends View {
 
             startPosition = time;
             dragging = false;
+            reordered = false;
             dragRow = -1;
             edge = -1;
             trim = 0;
@@ -285,6 +305,20 @@ public class TimelineView extends View {
 
             float moved = event.getX() - downX;
 
+            // Arrastar o clipe selecionado para cima ou para baixo troca a camada.
+            if (picked && dragRow >= 0 && dragRow == selected && edge < 0) {
+                int target = dragRow + Math.round((event.getY() - downY) / dp(36));
+                if (target != dragRow && target >= 0 && target < clips.size()) {
+                    java.util.Collections.swap(uriList, dragRow, target);
+                    java.util.Collections.swap(valueList, dragRow, target);
+                    java.util.Collections.swap(durations, dragRow, target);
+                    java.util.Collections.swap(clips, dragRow, target);
+                    downY += (target - dragRow) * dp(36);
+                    dragRow = selected = target;
+                    reordered = dragging = true;
+                }
+            }
+
             if (dragging || Math.abs(moved) > dp(8)) {
 
                 dragging = true;
@@ -304,7 +338,7 @@ public class TimelineView extends View {
 
                 } else {
 
-                    time = Math.max(0, startPosition - delta);
+                    time = Math.max(0, Math.min(total(), startPosition - delta));
 
                     listener.onSeek(time);
                 }
@@ -318,6 +352,16 @@ public class TimelineView extends View {
 
             if (dragging) {
                 dragging = false;
+                if (reordered) listener.onSelect(dragRow);
+                invalidate();
+                return true;
+            }
+
+            // Toque na régua: marca ou desmarca a batida na agulha.
+            if (downY < dp(24)) {
+                Integer near = marks.ceiling(time - 150);
+                if (near != null && near <= time + 150) marks.remove(near);
+                else marks.add(time);
                 invalidate();
                 return true;
             }
