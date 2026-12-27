@@ -85,7 +85,7 @@ final class FxPanel {
         });
     }
 
-    private int now() { return editor.videoView.getCurrentPosition(); }
+    private int now() { return AdjustLayers.time(editor, a); }
 
     private Integer keyHere() {
         Integer x = fl.keys.floorKey(now() + 80);
