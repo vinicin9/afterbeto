@@ -417,7 +417,7 @@ transformPanel = new TransformPanel(this, videoView,
 effectOverlay);
 transformPanel.setBackgroundColor(EditorSettings.color(this, EditorSettings.PANEL));
 root.addView(transformPanel, cell(-1, 220, 0));
-novaBar = MediaPanel.bar(this, this::showEffects);
+novaBar = MediaPanel.bar(this, this::showEffects, this::showFormatDialog);
 root.addView(novaBar, cell(-1, 64, 0));
 showPanel(null);
 if (landscape) {
