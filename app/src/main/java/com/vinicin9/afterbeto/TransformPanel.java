@@ -23,8 +23,13 @@ public class TransformPanel extends LinearLayout {
         CurveView curve;
     }
 
-    private final Map<String, Track> tracks = new HashMap<>();
+    private static final Map<String, Track> tracks = new HashMap<>();
     private final BetoVideoView video;
+    private final Clock clock;
+    private final View overlay;
+    private TextView keyButton;
+
+    public interface Clock { int now(); }
     private final LinearLayout center;
     private final LinearLayout graph;
     private final TextView info;
@@ -41,14 +46,18 @@ public class TransformPanel extends LinearLayout {
         }
     };
 
-    public TransformPanel(Context context, BetoVideoView video, Runnable onClose) {
+    public TransformPanel(Context context, BetoVideoView video, Runnable onClose,
+                          Clock clock, View overlay) {
         super(context);
         this.video = video;
+        this.clock = clock;
+        this.overlay = overlay;
         setBackgroundColor(Color.rgb(34, 36, 52));
 
         LinearLayout left = column();
         button(left, "←", v -> onClose.run());
         button(left, "◇+", v -> toggleKey());
+        keyButton = (TextView) left.getChildAt(1);
         button(left, "∿", v -> toggleGraph());
         addView(left, new LayoutParams(dp(48), -1));
 
@@ -105,7 +114,7 @@ public class TransformPanel extends LinearLayout {
 
     private float[] current() {
         if (track.keys.isEmpty()) return track.base;
-        int now = video.getCurrentPosition();
+        int now = clock.now();
         Map.Entry<Integer, float[]> a = track.keys.floorEntry(now);
         Map.Entry<Integer, float[]> b = track.keys.ceilingEntry(now);
         if (a == null) return b.getValue();
@@ -128,6 +137,18 @@ public class TransformPanel extends LinearLayout {
         video.setScaleX(v[2]);
         video.setScaleY(v[2]);
         video.setRotation(v[3]);
+        // O efeito acompanha só a camada: mesmo tamanho e transformação do vídeo.
+        android.view.ViewGroup.LayoutParams lp = overlay.getLayoutParams();
+        if (video.getWidth() > 0 && (lp.width != video.getWidth() || lp.height != video.getHeight())) {
+            overlay.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                    video.getWidth(), video.getHeight(), Gravity.CENTER));
+        }
+        overlay.setTranslationX(video.getTranslationX());
+        overlay.setTranslationY(video.getTranslationY());
+        overlay.setScaleX(v[2]);
+        overlay.setScaleY(v[2]);
+        overlay.setRotation(v[3]);
+        keyButton.setText(track.keys.containsKey(nearestTime()) ? "◆−" : "◇+");
         info.setText(String.format(Locale.getDefault(),
                 "X %.0f%%  Y %.0f%%  %.0f%%  %.0f°  •  %d keyframes",
                 v[0] * 100, v[1] * 100, v[2] * 100, v[3], track.keys.size()));
@@ -162,7 +183,7 @@ public class TransformPanel extends LinearLayout {
 
     /** Reaproveita um keyframe a menos de 80 ms da posição atual. */
     private int nearestTime() {
-        int now = video.getCurrentPosition();
+        int now = clock.now();
         Integer a = track.keys.floorKey(now);
         Integer b = track.keys.ceilingKey(now);
         if (a != null && now - a < 80) return a;
