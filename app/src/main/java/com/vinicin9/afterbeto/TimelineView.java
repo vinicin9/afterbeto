@@ -1,4 +1,3 @@
-
 package com.vinicin9.afterbeto;
 
 import android.content.Context;
@@ -39,6 +38,7 @@ public class TimelineView extends View {
     private float downX;
     private float downY;
     private boolean dragging;
+    private boolean picked;
 
     public TimelineView(Context context, Listener listener) {
         super(context);
@@ -177,7 +177,7 @@ public class TimelineView extends View {
 
             paint.setColor(Color.WHITE);
 
-            if (i == selected) {
+            if (picked && i == selected) {
 
                 float left = start
                         + (i == dragRow && edge == 0
@@ -255,10 +255,10 @@ public class TimelineView extends View {
                     dragRow = row;
                     startOffset = offset(row);
 
-                    if (row == selected
+                    if (picked && row == selected
                             && downX - left < dp(18)) {
                         edge = 0;
-                    } else if (row == selected
+                    } else if (picked && row == selected
                             && right - downX < dp(18)) {
                         edge = 2;
                     }
@@ -287,7 +287,7 @@ public class TimelineView extends View {
 
                     trim = delta;
 
-                } else if (dragRow >= 0) {
+                } else if (picked && dragRow == selected) {
 
                     clips.get(dragRow).offset =
                             Math.max(0, startOffset + delta);
@@ -327,11 +327,13 @@ public class TimelineView extends View {
 
             } else if (dragRow >= 0) {
 
+                picked = true;
                 listener.onSelect(dragRow);
 
             } else {
 
                 // Toque em área vazia.
+                picked = false;
                 listener.onSelect(-1);
             }
 
