@@ -26,10 +26,6 @@
             android:name="com.vinicin9.afterbeto.EditorActivity"
             android:exported="false" />
 
-        <activity
-            android:name="com.vinicin9.afterbeto.PinterestLibraryActivity"
-            android:exported="false" />
-
         <provider
             android:name="com.afterbeto.tools.ToolsInitProvider"
             android:authorities="${applicationId}.afterbeto.toolsinit"
