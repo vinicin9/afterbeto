@@ -39,8 +39,7 @@ final class Layers {
     private static void style(String from, String to) {
         Adjustments a = Adjustments.of(from), b = Adjustments.of(to);
         System.arraycopy(a.values, 0, b.values, 0, a.values.length);
-        b.motion = a.motion;
-        b.dist = a.dist;
+        for (FxLayer f : a.fx) b.fx.add(f.copy(0));
         b.force = a.force;
         b.rate = a.rate;
         b.seed = a.seed;
